@@ -1,0 +1,62 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+const NAME_RULE = /^[a-z0-9][a-z0-9-]*$/;
+const MODULE = /^(.+)\/\.git\/modules\/(.+)$/;
+
+const finish = (code: number, line: string): never => {
+  process.stdout.write(line + "\n");
+  process.exit(code);
+};
+
+const exec = (argv: string[]) => {
+  const proc = Bun.spawnSync(argv, { stdout: "pipe", stderr: "pipe" });
+  return { code: proc.exitCode, out: proc.stdout.toString().trim(), err: proc.stderr.toString().trim() };
+};
+
+const words: string[] = [];
+const flags: Record<string, string> = {};
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === "--repo" || argv[i] === "--base") flags[argv[i]] = argv[++i] ?? "";
+  else words.push(argv[i]);
+}
+
+const usage = "usage: rig-worktree <type> <topic> [--repo <dir>] [--base <branch>]";
+const [type, topic] = words;
+if (words.length !== 2 || !NAME_RULE.test(type) || !NAME_RULE.test(topic)) finish(1, `bad type or topic; ${usage}; each matches ${NAME_RULE.source}`);
+
+const session = process.env.CLAUDE_CODE_SESSION_ID ?? "";
+if (!session) finish(1, "no CLAUDE_CODE_SESSION_ID in the environment");
+
+const repo = flags["--repo"] || process.cwd();
+const name = `${type}/cc-${session.slice(0, 6)}-${topic}`;
+const git = (...args: string[]) => exec(["git", "-C", repo, ...args]);
+
+const treeOf = (branch: string): string | undefined => {
+  const list = git("worktree", "list", "--porcelain");
+  if (list.code !== 0) finish(1, `git: ${list.err.split("\n").at(-1)}`);
+  for (const block of list.out.split("\n\n")) {
+    const lines = block.split("\n");
+    if (lines.includes(`branch refs/heads/${branch}`)) return lines.find(line => line.startsWith("worktree "))?.slice("worktree ".length);
+  }
+  return undefined;
+};
+
+const submoduleBase = (): string | undefined => {
+  const [, parent, module] = MODULE.exec(git("rev-parse", "--path-format=absolute", "--git-common-dir").out) ?? [];
+  if (!parent || !module) return undefined;
+  return exec(["git", "config", "--file", `${parent}/.gitmodules`, "--get", `submodule.${module}.branch`]).out || undefined;
+};
+
+const existing = treeOf(name);
+if (existing) finish(0, existing);
+
+const hasBranch = git("show-ref", "--verify", "--quiet", `refs/heads/${name}`).code === 0;
+const base = flags["--base"] || submoduleBase();
+const switched = hasBranch
+  ? exec(["wt", "-C", repo, "switch", name, "--no-cd"])
+  : exec(["wt", "-C", repo, "switch", "--create", name, "--no-cd", ...(base ? ["--base", base] : [])]);
+if (switched.code !== 0) finish(1, `wt: ${(switched.err || switched.out || `exit ${switched.code}`).split("\n").at(-1)}`);
+
+const made = treeOf(name);
+if (!made) finish(1, `wt made no worktree for ${name}`);
+finish(0, made!);
