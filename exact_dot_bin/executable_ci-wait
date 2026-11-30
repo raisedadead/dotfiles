@@ -1,0 +1,106 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+type Run = {
+  databaseId: number;
+  name: string;
+  workflowName: string;
+  event: string;
+  status: string;
+  conclusion: string;
+  createdAt: string;
+  url: string;
+  repo: string;
+};
+
+const FIELDS = "databaseId,name,workflowName,event,status,conclusion,createdAt,url";
+const EVENTS = new Set(["push", "pull_request"]);
+const GREEN = new Set(["success", "skipped", "neutral"]);
+const NETWORK = ["ECONNRESET", "ETIMEDOUT", "Could not resolve host", "connection reset", "TLS handshake timeout", "502 Bad Gateway", "503 Service"];
+const REMOTE = /[:/]([^/:]+\/[^/]+?)(?:\.git)?$/;
+
+const ms = (name: string, fallback: number): number => {
+  const value = Number(process.env[name] || NaN);
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+};
+const POLL = ms("CI_WAIT_POLL_MS", 15_000);
+const APPEAR = ms("CI_WAIT_APPEAR_MS", 60_000);
+const LIMIT = ms("CI_WAIT_LIMIT_MS", 3_600_000);
+
+const finish = (code: number, lines: string[]): never => {
+  process.stdout.write(lines.join("\n") + "\n");
+  process.exit(code);
+};
+
+const exec = (argv: string[], cwd: string) => {
+  const proc = Bun.spawnSync(argv, { cwd, stdout: "pipe", stderr: "pipe" });
+  return { code: proc.exitCode, out: proc.stdout.toString(), err: proc.stderr.toString() };
+};
+
+const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
+
+const [dir = process.cwd(), ref = "HEAD"] = process.argv.slice(2);
+
+const git = (...args: string[]) => exec(["git", "-C", dir, ...args], dir);
+
+const resolved = git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
+if (resolved.code !== 0) finish(1, [`not a commit: ${ref}`]);
+const sha = resolved.out.trim();
+
+const remote = git("branch", "-r", "--contains", sha);
+if (remote.code !== 0 || !remote.out.trim()) finish(1, [`not pushed: ${sha}`]);
+
+const url = git("remote", "get-url", "origin").out.trim();
+const origin = REMOTE.exec(url)?.[1];
+if (!origin) finish(1, [`no GitHub repo in the origin url: ${url || "none"}`]);
+
+const gh = (...args: string[]): unknown => {
+  const done = exec(["gh", ...args], dir);
+  if (done.code !== 0) finish(2, [`GH: ${lastLine(done.err) || `gh ${args.slice(0, 2).join(" ")} exit ${done.code}`}`]);
+  try {
+    return JSON.parse(done.out || "null");
+  } catch {
+    return finish(2, [`GH: gh ${args.slice(0, 2).join(" ")} printed no JSON`]);
+  }
+};
+
+const { parent } = (gh("repo", "view", origin!, "--json", "parent") ?? {}) as { parent?: { name: string; owner: { login: string } } | null };
+const repos = parent ? [origin!, `${parent.owner.login}/${parent.name}`] : [origin!];
+
+const newer = (old: Run, other: Run): boolean => other.createdAt > old.createdAt || (other.createdAt === old.createdAt && other.databaseId > old.databaseId);
+const replaced = (old: Run, all: Run[]): boolean =>
+  all.some(other => other !== old && other.repo === old.repo && other.workflowName === old.workflowName && other.event === old.event && newer(old, other));
+
+const held = (run: Run): boolean => run.status === "waiting" || run.status === "action_required" || run.conclusion === "action_required";
+
+const failLine = (run: Run): string => {
+  const log = exec(["gh", "run", "view", String(run.databaseId), "-R", run.repo, "--log-failed"], dir);
+  if (log.code === 0 && NETWORK.some(mark => log.out.includes(mark)))
+    return `NETWORK: ${run.name} ${run.url}; rerun once: gh run rerun ${run.databaseId} -R ${run.repo} --failed`;
+  return `FAIL: ${run.name} ${run.url}`;
+};
+
+const start = Date.now();
+for (;;) {
+  const listed = repos.flatMap(repo =>
+    ((gh("run", "list", "-R", repo, "--commit", sha, "--limit", "100", "--json", FIELDS) ?? []) as Run[]).map(run => ({ ...run, repo })),
+  );
+  const pushed = listed.filter(run => EVENTS.has(run.event));
+  const runs = pushed.filter(run => run.conclusion !== "cancelled" || !replaced(run, pushed));
+
+  const waiting = runs.filter(held);
+  if (waiting.length) finish(2, waiting.map(run => `APPROVE: ${run.url}`));
+
+  const waited = Date.now() - start;
+  if (waited >= APPEAR) {
+    if (!runs.length) finish(0, [`NONE: no runs for ${sha}`]);
+    if (runs.every(run => run.status === "completed")) {
+      const failed = runs.filter(run => !GREEN.has(run.conclusion));
+      if (failed.length) finish(1, failed.map(failLine));
+      finish(0, [`OK: ${runs.length} runs`]);
+    }
+  }
+  if (waited >= LIMIT) {
+    const going = runs.filter(run => run.status !== "completed").map(run => run.name);
+    finish(3, [`RUNNING: ${going.join(", ") || "no runs yet"}`]);
+  }
+  Bun.sleepSync(POLL);
+}
