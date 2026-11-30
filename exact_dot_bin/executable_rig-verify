@@ -1,0 +1,58 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const CHAIN = [
+  ["bun", "build.ts"],
+  ["claude", "plugin", "test", "dist"],
+  ["claude", "plugin", "validate", "dist"],
+  ["bun", "check-launcher.ts"],
+];
+const TREES = "tests/shfmt-corpus-trees*";
+const TELLING = /\b[1-9]\d* fail\b|error|\(fail\)|✘|✗/i;
+
+const args = process.argv.slice(2);
+const shfmt = args.includes("--shfmt");
+const mod = resolve(args.find(arg => arg !== "--shfmt") ?? join(process.env.HOME ?? "", ".dotfiles/dot_claude/mods/rig"));
+
+const steps: string[] = [];
+const finish = (code: number, result: string, tail: string[] = []): never => {
+  process.stdout.write([result, ...steps, ...tail].join("\n") + "\n");
+  process.exit(code);
+};
+
+if (!existsSync(mod)) finish(1, `no mod dir: ${mod}`);
+
+const exec = (argv: string[]) => {
+  const proc = Bun.spawnSync(argv, { cwd: mod, stdout: "pipe", stderr: "pipe" });
+  return { code: proc.exitCode, out: proc.stdout.toString(), err: proc.stderr.toString() };
+};
+
+const step = (argv: string[]): string => {
+  const name = argv.join(" ");
+  const done = exec(argv);
+  const lines = `${done.out}\n${done.err}`.split("\n").map(line => line.trim()).filter(Boolean);
+  if (done.code !== 0) {
+    const line = `FAIL ${name}: ${lines.findLast(text => TELLING.test(text)) ?? lines.at(-1) ?? `exit ${done.code}`}`;
+    steps.push(line);
+    finish(1, line);
+  }
+  steps.push(`ok ${name}`);
+  return done.out;
+};
+
+let changed: string[] = [];
+if (shfmt) {
+  step(["bun", "record-shfmt.ts"]);
+  const status = exec(["git", "status", "--porcelain", "--", TREES]);
+  if (status.code !== 0) finish(1, `FAIL git status: ${status.err.trim().split("\n").at(-1)}`);
+  changed = status.out.split("\n").filter(Boolean).map(line => line.slice(3));
+}
+
+let count = "";
+for (const argv of CHAIN) {
+  const out = step(argv);
+  if (argv[1] === "plugin" && argv[2] === "test") count = out.split("\n").find(line => /^Ran \d+ tests/.test(line.trim()))?.trim() ?? "";
+}
+
+finish(0, `OK: ${count || "no test count line"}`, changed.length ? [`TREES: ${changed.join(" ")} to commit`] : []);
