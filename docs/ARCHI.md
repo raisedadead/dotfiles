@@ -227,6 +227,16 @@ After `EnterWorktree`, the same check refuses a typed `!` command `git -C ~/<pat
 
 Probe sessions do not count. Check: [G1](MAINTENANCE.md#g1-rig-metrics).
 
+### Job scripts
+
+Three bun scripts in `~/.bin` do the mechanical steps of a job. Each prints its result on the first line. Exit 0 is done, 1 is a failure with a one-line reason, 2 needs the operator, and 3 still waits.
+
+- [ci-wait](../exact_dot_bin/executable_ci-wait) waits for the CI runs of a pushed commit. The session starts it with `run_in_background`.
+- [rig-worktree](../exact_dot_bin/executable_rig-worktree) names and makes the worktree of a job from the session ID.
+- [rig-verify](../exact_dot_bin/executable_rig-verify) runs the M4 chain of the rig mod.
+
+The rig tool `mcp__rig__land` lands the branch (see `dot_claude/RIG.md`). Check: [G2](MAINTENANCE.md#g2-job-scripts).
+
 ## Oh My Pi
 
 Homebrew owns the `omp` binary. The private `dot_omp/private_agent/.config.managed.yml` owns only the Catppuccin themes, compact transparent status line, and Vim input. `dot_omp/private_agent/modify_private_config.yml` merges those keys into the default profile's `~/.omp/agent/config.yml` on macOS. It leaves the existing file byte-for-byte unchanged when its settings already match.

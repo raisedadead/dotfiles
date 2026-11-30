@@ -17,6 +17,7 @@ Diagnose only. Do not apply, repair, update or commit during a check. Report eac
 | Shell, terminal, editor, or desktop            | T1 to T13 that apply                                                    |
 | Rex config, helpers, or app settings           | R1                                                                      |
 | Rig metrics `rig-metrics`                      | G1                                                                      |
+| `ci-wait`, `rig-worktree` or `rig-verify`      | G2                                                                      |
 | Pane watch skill `cmd-watch-pane`              | `bun test ./tests/monitor-pane`, then R1                                |
 | `install.sh`, `.chezmoiignore`, or an external | X1                                                                      |
 
@@ -202,6 +203,14 @@ cd ~/.dotfiles && bun test ./tests/rig-metrics && rig-metrics 7 >/dev/null
 
 Expected: Exit 0.
 
+### G2: Job scripts
+
+```sh
+cd ~/.dotfiles && bun test ./tests/ci-wait ./tests/rig-worktree ./tests/rig-verify
+```
+
+Expected: Exit 0.
+
 ## Claude Code
 
 ### M1
@@ -233,16 +242,12 @@ Expected: Configured servers connect. No scope conflict.
 ### M4
 
 ```sh
-cd ~/.dotfiles/dot_claude/mods/rig && bun build.ts && claude plugin test dist && claude plugin validate dist && bun check-launcher.ts
+rig-verify ~/.dotfiles/dot_claude/mods/rig
 ```
 
-After a change to the parity corpus, the rig shell reader or `shfmt`, run:
+`rig-verify` runs `bun build.ts`, `claude plugin test dist`, `claude plugin validate dist` and `bun check-launcher.ts` in the mod folder. It stops at the first failure. For a worktree of `dot_claude`, give the `mods/rig` folder of the worktree. After a change to the parity corpus, the rig shell reader or `shfmt`, add `--shfmt`: it first runs `bun record-shfmt.ts`, which builds the mod and records the `shfmt` trees, then runs the chain.
 
-```sh
-cd ~/.dotfiles/dot_claude/mods/rig && bun record-shfmt.ts && git status --porcelain -- 'tests/shfmt-corpus-trees*'
-```
-
-Expected: Exit 0. All tests pass, then `Validation passed`, then `LAUNCHER: OK 3 rows` for the source of the RTK hook. `record-shfmt: <N> trees in <P> passes`, then no `git status` output. If `git status` prints a line, run M4 again. Commit the new trees only when the suite passes.
+Expected: Exit 0. The first line is `OK:` with the test count. Each step prints `ok <step>`. A failed step prints `FAIL <step>:` with its last useful line, and the script exits 1. With `--shfmt`, a last line `TREES: <paths> to commit` names the new trees; commit them because the suite passed.
 
 ### M6
 
