@@ -50,7 +50,7 @@ NAMES = {"cr": "enter", "return": "enter", "tab": "tab", "space": "space", "bs":
          "esc": "escape"}
 CLAUDE_DEFAULTS = ["meta+p", "meta+o", "meta+t", "meta+w", "meta+up", "meta+down"]
 ALLOWED = {
-    "zsh run-help", "zsh down-case-word", "zsh self-insert-unmeta", "zsh _bash_complete-word",
+    "zsh run-help", "zsh down-case-word", "zsh up-case-word", "zsh self-insert-unmeta", "zsh _bash_complete-word",
     "zsh get-line", "zsh spell-word", "zsh accept-and-hold", "zsh which-command",
     "claude meta+o", "nvim <M-h>", "nvim <M-r>",
 }

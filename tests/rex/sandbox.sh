@@ -191,6 +191,8 @@ check "alt+shift+h resizes" bound "alt\+shift\+h" "pane\.resize"
 check "alt+o opens the switcher" bound "alt\+o" pick_switch
 check "alt+g toggles the git side pane" bound "alt\+g" side_git
 check "alt+s toggles the scratch drawer" bound "alt\+s" drawer_scratch
+check "alt+u opens the link picker" bound "alt\+u" pick_link
+check "alt+e is left to zsh" not bound "alt\+e" pick_link
 check "alt+shift+/ opens the key picker" bound "alt\+shift\+/" pick_key
 
 gone() { ! grep -q "$1" <<<"$(blocks "$S")"; }
