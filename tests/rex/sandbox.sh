@@ -124,6 +124,12 @@ blocks() {
 	R api call -s "$1" session.list_blocks |
 		jq -r '.blocks[] | "\(.label // "-") \(.placement) \(.block_id)"'
 }
+layer_field() {
+	R api call -s "$1" session.view | jq -r --arg b "$2" --arg f "$3" '[.windows[].layers[]
+		| select(any(.blocks[]; .block_id == $b)) | (.[$f] // "normal")][0] // "none"'
+}
+layer_kind() { layer_field "$1" "$2" kind; }
+layer_state() { layer_field "$1" "$2" state; }
 until5() {
 	for _ in $(seq 50); do
 		"$@" && return 0
@@ -189,7 +195,7 @@ bound() { grep -qE "^$1 +$2( |$)" <<<"$keymap"; }
 check "alt+h focuses left" bound "alt\+h" "pane\.focus\.left"
 check "alt+shift+h resizes" bound "alt\+shift\+h" "pane\.resize"
 check "alt+o opens the switcher" bound "alt\+o" pick_switch
-check "alt+g toggles the git side pane" bound "alt\+g" side_git
+check "alt+g toggles the git popup" bound "alt\+g" git_popup
 check "alt+s toggles the scratch drawer" bound "alt\+s" drawer_scratch
 check "alt+u opens the link picker" bound "alt\+u" pick_link
 check "alt+e is left to zsh" not bound "alt\+e" pick_link
@@ -215,11 +221,10 @@ drawer() { R "do" -s "$S" --json drawer_scratch | jq -r .state; }
 d1=$(drawer)
 did=$(blocks "$S" | awk '$1 == "drawer:scratch" { print $3 }')
 d2=$(drawer)
-placement() { blocks "$S" | awk -v i="$did" '$3 == i { print $2 }'; }
-p2=$(placement)
+p2=$(layer_state "$S" "$did")
 d3=$(drawer)
-steps="$d1 $d2 $p2 $d3 $(placement)"
-check "drawer opens, hides, shows" test "$steps" = "created hidden detached shown placed"
+steps="$d1 $d2 $p2 $d3 $(layer_state "$S" "$did")"
+check "drawer opens, hides, shows" test "$steps" = "created hidden minimized shown normal"
 
 printf '#!/bin/sh\necho "$@" > %s/t/editor.args\nsleep 5\n' "$SB" >"$SB/editor"
 chmod +x "$SB/editor"

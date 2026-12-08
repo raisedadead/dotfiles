@@ -85,9 +85,9 @@ many() { R "do" -s "$K" --json rows_read any=true | jq '.rows | length'; }
 check "rows_read keeps a picker under 2,000 rows" test "$(many)" = 2000
 rm -rf "$SB/pk/many"
 check "pick_read with no app says why" said "$K" 'no answer to "Read a Document": no_client' pick_read
-check "pick_read opens the file in the reader side pane" \
+check "pick_read opens the file in the reader float" \
 	test "$(R "do" -s "$K" --json pick_read "id=$pk/docs/a.md" | jq -r .state)" = created
-check "the reader side pane is open" until5 has_label "$K" "side:reader:$(R api call -s "$K" session.view | jq -r .active_window_id)"
+check "the reader float is open" until5 has_label "$K" "float:reader:$(R api call -s "$K" session.view | jq -r .active_window_id)"
 R "do" -s "$K" reader_copy_path >/dev/null
 check "reader_copy_path copies the path" test "$(cat "$SB/t/copied")" = "$pk/docs/a.md"
 R "do" -s "$K" reader_copy_file >/dev/null
@@ -95,11 +95,15 @@ check "reader_copy_file copies the contents" test "$(cat "$SB/t/copied")" = "# A
 R "do" -s "$K" reader_edit >/dev/null
 check "reader_edit opens the editor in the file's folder" until5 file_has "$SB/t/editor.runs" 'pk/docs$'
 check "reader_edit labels the editor pane" has_label "$K" edit:a.md
+ed=$(blocks "$K" | awk '$1 == "edit:a.md" { print $3 }')
+kr_reader=$(blocks "$K" | awk '$1 ~ /^float:reader:/ { print $3 }')
+check "reader_edit opens the editor in the tiled layout and minimizes the reader" \
+	test "$(layer_kind "$K" "$ed") $(layer_state "$K" "$kr_reader")" = "tiled minimized"
 
 kr=$(R "do" -s "$S" --json rows_key)
 check "rows_key titles each binding with its action" \
-	jq -e '.rows | any(.title == "Git Side Pane" and .subtitle == "alt+g")' <<<"$kr"
-ki=$(jq -r '[.rows[] | select(.title == "Git Side Pane") | .id][0]' <<<"$kr")
+	jq -e '.rows | any(.title == "Git Popup" and .subtitle == "alt+g")' <<<"$kr"
+ki=$(jq -r '[.rows[] | select(.title == "Git Popup") | .id][0]' <<<"$kr")
 check "pick_key runs the picked binding through the app" \
 	said "$S" "no client is targeted" pick_key "id=$ki"
 check "pick_key with no app says why" said "$S" 'no answer to "Find a Key": no_client' pick_key

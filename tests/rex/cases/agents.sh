@@ -151,10 +151,10 @@ check "agent_here in a popup focuses the agent" \
 	test "$(R api call -s "$S" session.view | jq -r --arg b "$from_pop" \
 		'[.windows[] | select(.focused_block_id == $b)] | length')" = 1
 R block close -s "$S" "$over" >/dev/null 2>&1 || true
-[[ "$(placement)" == placed ]] || drawer >/dev/null
+[[ "$(layer_state "$S" "$did")" == normal ]] || drawer >/dev/null
 from_drawer=$(here_json "$did")
 check "agent_here in the drawer splits a tiled pane" test "$(kind_of "$from_drawer")" = tiled
-check "agent_here in the drawer hides the drawer" test "$(placement)" = detached
+check "agent_here in the drawer minimizes the drawer" test "$(layer_state "$S" "$did")" = minimized
 check "agent_here in the drawer focuses the agent" \
 	test "$(R api call -s "$S" session.view | jq -r --arg b "$from_drawer" \
 		'[.windows[] | select(.focused_block_id == $b)] | length')" = 1

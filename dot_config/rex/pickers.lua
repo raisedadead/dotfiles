@@ -237,6 +237,9 @@ local function read_action(name, title, any)
     args = { id = "string?" },
     run = function(ctx, args)
       local file = args.id
+      if not file and side.focused(ctx.session_id, "reader") then
+        return side.toggle(ctx, "reader")
+      end
       if not file then
         file = lib.ask{ title = title, items = M.read_rows(ctx, any) }
         if file == nil then return { state = "cancelled" } end
@@ -276,8 +279,9 @@ rex.action{
   run = function(ctx)
     local sid = ctx.session_id
     local file, bid = side.reader(sid)
+    local main = side.park(sid, bid)
     local r, err = rex.session.new_split{
-      session_id = sid, anchor_id = bid, direction = "horizontal", side = "before", focus = true,
+      session_id = sid, anchor_id = main, direction = "horizontal", side = "after", focus = true,
       layout = rex.layout.block{
         flavor = lib.SHELL, label = "edit:" .. basename(file),
         options = { command = { lib.EDITOR, file }, cwd = file:match("^(.*)/[^/]*$") },

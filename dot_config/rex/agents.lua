@@ -77,12 +77,12 @@ local function agent_here(ctx, agent)
   local sid = ctx.session_id
   local src, cwd = cwd_of(ctx)
   if not src then error("no pane to split", 0) end
-  local anchor, drawer, wid, kind = src, false, lib.window_of(sid, src)
+  local anchor, float, wid, kind = src, nil, lib.window_of(sid, src)
   if kind and kind ~= "tiled" then
     local here = lib.where(sid, wid)
     anchor = here and here.anchor
     if not anchor then error("this tab has no tiled pane to split", 0) end
-    drawer = here.labels[src] == "drawer:scratch"
+    float = here.floating[src]
   end
   local self = ctx.block_id
   if not self then
@@ -102,11 +102,13 @@ local function agent_here(ctx, agent)
   })
   if not r then error(err, 0) end
   local bid = r.block_ids[1]
-  if drawer then
-    rex.session.detach_block{ session_id = sid, block_id = src }
+  if float then
+    rex.call("session.set_layer_state", {
+      session_id = sid, layer_id = float.layer_id, state = "minimized",
+    })
   end
   if popup then rex.call("block.close", { session_id = sid, block_id = popup }) end
-  if drawer or popup then rex.session.focus_block{ session_id = sid, block_id = bid } end
+  if float or popup then rex.session.focus_block{ session_id = sid, block_id = bid } end
   return { block_id = bid }
 end
 

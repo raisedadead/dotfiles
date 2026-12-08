@@ -55,6 +55,12 @@ rex.action{
 }
 
 rex.action{
+  name = "t_orphan", title = "Test: orphan block", category = "Test",
+  args = { block = "string" },
+  run = function(ctx, args) return { orphan = lib.orphan(ctx.session_id, args.block) } end,
+}
+
+rex.action{
   name = "t_switch", title = "Test: switch session", category = "Test",
   run = function(ctx)
     local l, err = rex.call("session.list", {})
