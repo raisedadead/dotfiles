@@ -112,6 +112,7 @@ Neovim 0.12+ loads [lua/config](../dot_config/nvim/lua/config/) directly. `vim.p
 - Space is leader. Pause after pressing it for MiniClue hints. `Space Space` finds project files, `Space /` greps, and `Space e` toggles the tree. The tree stays closed at startup and closes when you open a file.
 - `Space c f` opens a chezmoi source file without applying it on save. `gsa`, `gsd` and `gsr` keep the existing MiniSurround bindings. Catppuccin Mocha uses Ghostty's background.
 - [formatting.lua](../dot_config/nvim/lua/config/formatting.lua) selects external formatters. Install the ones you use on `PATH`; existing Mason-installed binaries are usable without the Mason plugin. The config doesn't install or enable language servers.
+- In a Rex pane, [session.lua](../dot_config/nvim/lua/config/session.lua) saves a session for the folder at start and at each write, when Neovim starts with no file or with a folder. It reports `nvim -S <file>` to Rex, so a Rex restart resumes Neovim. Rex trusts only the sessions in `~/.local/state/nvim/sessions` ([init.lua](../dot_config/rex/init.lua)).
 
 ### Rex
 
@@ -131,7 +132,7 @@ Rex features use the Rex SDK: `rex.action`, `rex.ui.pick`, `rex.ui.input`, `rex.
 
 - zsh reports a command that runs `REX_STATUS_MIN` seconds or more (default 15) as an OSC 7501 record. [rex.zsh](../dot_config/exact_zsh/rex.zsh) holds the skip lists: `REX_STATUS_SKIP`, `REX_STATUS_PAGER`, `REX_STATUS_REPL` and `REX_STATUS_AGENTS`.
 
-- **Agent Here** starts Claude Code in a new pane. The managed hooks give it the text of `rex __internal session-start` and keep a restore record in `~/.local/state/rex/agents`.
+- **Agent Here** starts Claude Code in a new pane. The managed hooks give it the text of `rex __internal session-start` and keep a restore record in `~/.local/state/rex/agents`. Claude Code reports its own status to the pane (OSC 7501), which `Alt+A` reads.
 
 - [run_onchange_before_rex-config-check.sh.tmpl](../run_onchange_before_rex-config-check.sh.tmpl) runs `rex config check` when a module changes and stops the apply on an error. Reload: [README.md](README.md#rex).
 

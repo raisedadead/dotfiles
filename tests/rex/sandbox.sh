@@ -108,7 +108,7 @@ env -i USER="$USER" LOGNAME="$USER" HOME="$HOME" SHELL=/opt/homebrew/bin/zsh \
 	REX_AGENT_DIR="$SB/state-home/rex/agents" REX_TEST_EDITOR="$SB/fake-editor" \
 	REX_TEST_OPEN="$SB/fake-open" REX_TEST_COPY="$SB/fake-copy" _ZO_DATA_DIR="$SB/zo" \
 	"$REXBIN" server run --listen "$SOCK" --state-dir "$SB/state" \
-	--config "$SB/cfg/init.lua" --restore=false >"$SB/server.log" 2>&1 &
+	--config "$SB/cfg/init.lua" >"$SB/server.log" 2>&1 &
 server_pid=$!
 for _ in $(seq 50); do
 	R server status >/dev/null 2>&1 && break
