@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+{{ if lookPath "bat" -}}
+: '{{ output "bat" "--version" | trim }}'
+{{ end -}}
+{{ range glob (joinPath .chezmoi.sourceDir "dot_config/bat/themes/*") -}}
+: '{{ base . }} {{ include . | sha256sum }}'
+{{ end -}}
+command -v bat >/dev/null 2>&1 || exit 0
+bat cache --build >/dev/null
