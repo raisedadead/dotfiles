@@ -197,6 +197,34 @@ _rex_precmd() {
   _rex_sent=1
 }
 
+typeset -ga REX_SSH_TINTS=('ops-vm-*' '#2b1015')
+typeset -g REX_SSH_OTHER='#14202b'
+
+ssh() {
+  [[ -z $WIDGET ]] || { command ssh "$@"; return }
+  local line host= name= color=$REX_SSH_OTHER
+  local -i i
+  for line in "${(@f)$(command ssh -G "$@" </dev/null 2>/dev/null)}"; do
+    case $line in
+      ('host '*) host=${line#host } ;;
+      ('hostname '*) name=${line#hostname } ;;
+    esac
+  done
+  [[ -n $name ]] || { command ssh "$@"; return }
+  for (( i = 1; i < $#REX_SSH_TINTS; i += 2 )); do
+    if [[ ${host:l} == ${~REX_SSH_TINTS[i]} || ${name:l} == ${~REX_SSH_TINTS[i]} ]]; then
+      color=$REX_SSH_TINTS[i+1]
+      break
+    fi
+  done
+  { print -n -- $'\e]11;'$color$'\a' >/dev/tty } 2>/dev/null
+  {
+    command ssh "$@"
+  } always {
+    { print -n -- $'\e]111\a' >/dev/tty } 2>/dev/null
+  }
+}
+
 beside() {
   (( $# )) || { print -u2 'usage: beside <command>'; return 2 }
   local cmd=$1
