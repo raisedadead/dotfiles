@@ -1,10 +1,4 @@
 # shellcheck shell=bash disable=SC2154
-ids() { R "do" -s "$1" --json "${@:2}" 2>/dev/null | jq -r '[.rows[].id] | join(" ")' || true; }
-said() {
-	local s=$1 pat=$2
-	shift 2
-	grep -qF "$pat" <<<"$(R "do" -s "$s" "$@" 2>&1)"
-}
 
 long="https://example.com/oauth/authorize?client_id=$(printf 'a%.0s' $(seq 90))&state=xyz"
 wrapped=$(split sh -c "echo 'long $long'; exec sleep 300")

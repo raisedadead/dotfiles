@@ -76,13 +76,34 @@ local function bookmarks()
   return list
 end
 
+local HOME = os.getenv("HOME")
+
+local function short(p)
+  if p and HOME and (p == HOME or p:sub(1, #HOME + 1) == HOME .. "/") then
+    return "~" .. p:sub(#HOME + 1)
+  end
+  return p
+end
+
+local function session_dir(sid)
+  local here = lib.where(sid)
+  if not (here and here.focused) then return nil end
+  local _, cwd = lib.fg(sid, here.focused)
+  return cwd
+end
+
 function M.switch_rows(ctx)
   local list, add = rows()
-  local l = rex.call("session.list", {})
+  local l = rex.call("session.attach_all", { event_scope = "session" })
+  local folders = l ~= nil
+  l = l or rex.call("session.list", {})
   for _, s in ipairs(l and l.sessions or {}) do
     if s.session_id ~= ctx.session_id then
       local label = (s.label and s.label ~= "") and s.label or s.session_id
-      add{ id = s.session_id, title = label, subtitle = "session", icon = "terminal" }
+      add{
+        id = s.session_id, title = label, subtitle = folders and short(session_dir(s.session_id)) or nil,
+        icon = "terminal", detail = "session",
+      }
     end
   end
   local root = git_root(cwd_of(ctx))
@@ -91,15 +112,18 @@ function M.switch_rows(ctx)
       local p = w.worktree and w.worktree.path
       if type(p) == "string" then
         local name = type(w.branch) == "string" and w.branch or basename(p)
-        add{ id = "dir:" .. p, title = name, subtitle = p, icon = "branch" }
+        add{
+          id = "dir:" .. p, title = name, subtitle = short(p), icon = "branch",
+          detail = p == root and "worktree · current" or "worktree",
+        }
       end
     end
   end
   for _, p in ipairs(bookmarks()) do
-    add{ id = "dir:" .. p, title = basename(p), subtitle = p, icon = "star" }
+    add{ id = "dir:" .. p, title = basename(p), subtitle = short(p), icon = "star", detail = "bookmark" }
   end
   for p in lines(out({ "zoxide", "query", "-l" })) do
-    add{ id = "dir:" .. p, title = basename(p), subtitle = p, icon = "folder" }
+    add{ id = "dir:" .. p, title = basename(p), subtitle = short(p), icon = "folder", detail = "folder" }
   end
   return list
 end

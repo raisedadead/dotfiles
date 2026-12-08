@@ -124,6 +124,12 @@ blocks() {
 	R api call -s "$1" session.list_blocks |
 		jq -r '.blocks[] | "\(.label // "-") \(.placement) \(.block_id)"'
 }
+ids() { R "do" -s "$1" --json "${@:2}" 2>/dev/null | jq -r '[.rows[].id] | join(" ")' || true; }
+said() {
+	local s=$1 pat=$2
+	shift 2
+	grep -qF "$pat" <<<"$(R "do" -s "$s" "$@" 2>&1)"
+}
 layer_field() {
 	R api call -s "$1" session.view | jq -r --arg b "$2" --arg f "$3" '[.windows[].layers[]
 		| select(any(.blocks[]; .block_id == $b)) | (.[$f] // "normal")][0] // "none"'
