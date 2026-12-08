@@ -125,6 +125,8 @@ Rex features use the Rex SDK: `rex.action`, `rex.ui.pick`, `rex.ui.input`, `rex.
 
 - [side.lua](../dot_config/rex/side.lua) holds the git popup, the reader popup and the scratch drawer. Each one is a Rex floating layer. A tab has its own git and reader popups; a session has one scratch drawer. The key on a focused popup minimizes it. `Alt+G` and `Alt+S` show a minimized popup again; `Alt+R` opens the picker. A minimized popup keeps running. `Alt+G` opens a new git popup when the tiled pane is in another repository. `Alt+S` in another tab moves the drawer to that tab.
 
+- [beside.lua](../dot_config/rex/beside.lua) holds **Run Beside**. It runs a command in a split right of the pane, and the split keeps a shell after the command ends. Focus stays on the pane. In zsh, `beside <command>` does the same. To use a pipe or other shell syntax, give the command as one quoted word: `beside 'make | tee log'`.
+
 - [pickers.lua](../dot_config/rex/pickers.lua) holds the pickers on `rex.ui.pick`: switcher, reader, links and keys. Each `rex.exec` adds `/opt/homebrew/bin` to `PATH`, because the Rex server has the launchd `PATH`.
 
 - zsh reports a command that runs `REX_STATUS_MIN` seconds or more (default 15) as an OSC 7501 record. [rex.zsh](../dot_config/exact_zsh/rex.zsh) holds the skip lists: `REX_STATUS_SKIP`, `REX_STATUS_PAGER`, `REX_STATUS_REPL` and `REX_STATUS_AGENTS`.

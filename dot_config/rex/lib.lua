@@ -112,7 +112,7 @@ local SH = os.getenv("SHELL") or "/bin/zsh"
 function M.then_shell(cmd, cwd, label)
   return rex.layout.block{
     flavor = M.SHELL, label = label,
-    options = { command = { SH, "-ic", cmd .. "; exec " .. SH .. " -i" }, cwd = cwd },
+    options = { command = { SH, "-ic", cmd .. "\nexec " .. SH .. " -i" }, cwd = cwd },
   }
 end
 

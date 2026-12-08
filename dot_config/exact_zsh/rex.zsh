@@ -197,5 +197,12 @@ _rex_precmd() {
   _rex_sent=1
 }
 
+beside() {
+  (( $# )) || { print -u2 'usage: beside <command>'; return 2 }
+  local cmd=$1
+  (( $# > 1 )) && cmd=${(j: :)${(q)@}}
+  command rex do run_beside "cmd=$cmd"
+}
+
 add-zsh-hook preexec _rex_preexec
 add-zsh-hook precmd _rex_precmd
