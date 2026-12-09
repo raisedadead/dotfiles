@@ -1,8 +1,6 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154
 
-alone() { fails_with "$S" "no other agent is waiting" -b "$blocker" next_waiting; }
-check "next_waiting says so when no other agent waits" alone
 agent_pane() {
 	split bash -c "printf '\033]7501;state=$1:app=claude-code\a'; exec -a claude sleep 300"
 }

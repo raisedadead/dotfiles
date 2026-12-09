@@ -122,7 +122,7 @@ Rex and Ghostty with tmux are both daily terminals. Each Rex path in a shared fi
 
 Rex features use the Rex SDK: `rex.action`, `rex.ui.pick`, `rex.ui.input`, `rex.exec` and the session and block API. A Rex file calls no tmux script and no shared picker script, and no tmux or Ghostty file calls Rex. The two sides can have different features. The switcher bookmarks file, `$XDG_STATE_HOME/switcher/bookmarks`, is shared data; each side reads and writes it with its own code.
 
-- The Alt layer in [keys.lua](../dot_config/rex/keys.lua) has 21 keys: `Alt+H/J/K/L` move focus, `Alt+Shift+H/J/K/L` resize, `Alt+Tab` and `Alt+Shift+Tab` change the session, `Alt+[` and `Alt+]` go back and forward, `` Alt+` `` and `` Alt+Shift+` `` change the tab, `Alt+O` switcher, `Alt+G` git popup, `Alt+R` reader, `Alt+S` scratch drawer, `Alt+U` links, `Alt+A` next waiting agent, `Alt+?` key list. Rex has no leader key. Use the command palette for the actions with no key, such as Agent Here, Ask About This Pane and Close Pane. `keys` does not list Rex keys; use `Alt+?`.
+- The Alt layer in [keys.lua](../dot_config/rex/keys.lua) has 22 keys: `Alt+H/J/K/L` move focus, `Alt+Shift+H/J/K/L` resize, `Alt+Tab` and `Alt+Shift+Tab` change the session, `Alt+[` and `Alt+]` go back and forward, `` Alt+` `` and `` Alt+Shift+` `` change the tab, `Alt+O` switcher, `Alt+G` git popup, `Alt+R` reader, `Alt+S` scratch drawer, `Alt+U` links, `Alt+A` next agent, `Alt+Shift+A` next waiting agent, `Alt+?` key list. Rex has no leader key. Use the command palette for the actions with no key, such as Agent Here, Ask About This Pane and Close Pane. `keys` does not list Rex keys; use `Alt+?`.
 
 - [side.lua](../dot_config/rex/side.lua) holds the git popup, the reader popup and the scratch drawer. Each one is a Rex floating layer. A tab has its own git and reader popups; a session has one scratch drawer. The key on a focused popup minimizes it. `Alt+G` and `Alt+S` show a minimized popup again; `Alt+R` opens the picker. A minimized popup keeps running. `Alt+G` opens a new git popup when the tiled pane is in another repository. `Alt+S` in another tab moves the drawer to that tab.
 
@@ -134,7 +134,7 @@ Rex features use the Rex SDK: `rex.action`, `rex.ui.pick`, `rex.ui.input`, `rex.
 
 - In a Rex pane, the zsh function `ssh` in [rex.zsh](../dot_config/exact_zsh/rex.zsh) tints the pane while ssh runs. It reads the host from `ssh -G` with the same arguments. A host that matches `REX_SSH_TINTS` (`ops-vm-*`) gets a red background, and any other host gets `REX_SSH_OTHER`. The color is OSC 11 on the terminal, and OSC 111 resets it when ssh ends. The Rex block method `set_theme` does not work for this, because it applies only for the client that owns the pane. `command ssh` and `env … ssh` get no tint.
 
-- **Agent Here** starts Claude Code in a new pane. The managed hooks give it the text of `rex __internal session-start` and keep a restore record in `~/.local/state/rex/agents`. Claude Code reports its own status to the pane (OSC 7501), which `Alt+A` reads.
+- **Agent Here** starts Claude Code in a new pane. The managed hooks give it the text of `rex __internal session-start` and keep a restore record in `~/.local/state/rex/agents`. Claude Code reports its own status to the pane (OSC 7501), which `Alt+Shift+A` reads.
 
 - [run_onchange_before_rex-config-check.sh.tmpl](../run_onchange_before_rex-config-check.sh.tmpl) runs `rex config check` when a module changes and stops the apply on an error. Reload: [README.md](README.md#rex).
 

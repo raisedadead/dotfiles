@@ -31,39 +31,52 @@ local function sessions()
   return a.sessions or {}
 end
 
-local function waiting()
+local function placed(pick, order)
   local all, err = sessions()
   if not all then return nil, err end
   local list = {}
   for _, s in ipairs(all) do
     local bl = rex.call("session.list_blocks", { session_id = s.session_id })
     for _, b in ipairs(bl and bl.blocks or {}) do
-      local w = b.placement ~= "detached" and best_record(s.session_id, b)
+      local w = b.placement ~= "detached" and pick(s.session_id, b)
       if w then list[#list + 1] = w end
     end
   end
-  table.sort(list, before)
+  table.sort(list, order)
   return list
+end
+
+local function agent_pane(sid, b)
+  local f = lib.fg(sid, b.block_id)
+  if f and lib.agent_in(f) then return { session_id = sid, block_id = b.block_id } end
+end
+
+local function by_block(a, b) return a.block_id < b.block_id end
+
+local function go_next(ctx, list, err)
+  if not list then error(err, 0) end
+  local i = 0
+  for k, w in ipairs(list) do
+    if w.block_id == ctx.block_id then i = k end
+  end
+  local w = #list > 0 and list[i % #list + 1]
+  if not w or w.block_id == ctx.block_id then return { moved = false } end
+  local _, ferr = rex.session.focus_block{ session_id = w.session_id, block_id = w.block_id }
+  if ferr then error(ferr, 0) end
+  if w.session_id ~= ctx.session_id then
+    rex.client.queue("session.select", { session_id = w.session_id })
+  end
+  return { moved = true, state = w.state, session_id = w.session_id, block_id = w.block_id }
 end
 
 rex.action{
   name = "next_waiting", title = "Next Waiting Agent", category = "Agents",
-  run = function(ctx)
-    local list, err = waiting()
-    if not list then error(err, 0) end
-    local i = 0
-    for k, w in ipairs(list) do
-      if w.block_id == ctx.block_id then i = k end
-    end
-    local w = #list > 0 and list[i % #list + 1]
-    if not w or w.block_id == ctx.block_id then error("no other agent is waiting", 0) end
-    local _, ferr = rex.session.focus_block{ session_id = w.session_id, block_id = w.block_id }
-    if ferr then error(ferr, 0) end
-    if w.session_id ~= ctx.session_id then
-      rex.client.queue("session.select", { session_id = w.session_id })
-    end
-    return { state = w.state, session_id = w.session_id, block_id = w.block_id }
-  end,
+  run = function(ctx) return go_next(ctx, placed(best_record, before)) end,
+}
+
+rex.action{
+  name = "next_agent", title = "Next Agent", category = "Agents",
+  run = function(ctx) return go_next(ctx, placed(agent_pane, by_block)) end,
 }
 
 local function cwd_of(ctx)
