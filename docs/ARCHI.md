@@ -134,7 +134,7 @@ Rex features use the Rex SDK: `rex.action`, `rex.ui.pick`, `rex.ui.input`, `rex.
 
 - In a Rex pane, the zsh function `ssh` in [rex.zsh](../dot_config/exact_zsh/rex.zsh) tints the pane while ssh runs. It reads the host from `ssh -G` with the same arguments. A host that matches `REX_SSH_TINTS` (`ops-vm-*`) gets a red background, and any other host gets `REX_SSH_OTHER`. The color is OSC 11 on the terminal, and OSC 111 resets it when ssh ends. The Rex block method `set_theme` does not work for this, because it applies only for the client that owns the pane. `command ssh` and `env … ssh` get no tint.
 
-- **Agent Here** starts Claude Code in a new pane. The managed hooks give it the text of `rex __internal session-start` and keep a restore record in `~/.local/state/rex/agents`. Claude Code reports its own status to the pane (OSC 7501), which `Alt+Shift+A` reads.
+- **Agent Here** starts Claude Code in a new pane. The managed hook gives it the text of `rex __internal session-start`. After a restart, Rex resumes the Claude Code session itself. Claude Code reports its own status to the pane (OSC 7501), which `Alt+Shift+A` reads.
 
 - [run_onchange_before_rex-config-check.sh.tmpl](../run_onchange_before_rex-config-check.sh.tmpl) runs `rex config check` when a module changes and stops the apply on an error. Reload: [README.md](README.md#rex).
 

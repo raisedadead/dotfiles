@@ -87,22 +87,6 @@ check "no Rex file runs fzf" not fzf_calls
 check "rex-open is on PATH as ~/.bin/rex-open" \
 	test "$(cat "$REPO/exact_dot_bin/symlink_rex-open")" = ../.config/rex/bin/rex-open
 
-recorder="$REPO/dot_config/rex/bin/executable_rex-agent-record"
-record_in() {
-	env CLAUDE_CODE_ENTRYPOINT=cli "$@" REX_BLOCK=block:01a19320-f71b-74f5-9125-c689b71392da \
-		XDG_STATE_HOME="$SB/state" bash "$recorder" claude <<<'{"session_id":"x"}'
-}
-no_record() { [[ -z "$(record_in "$@")" && ! -e "$SB/state" ]]; }
-check "the session recorder writes nothing in Ghostty" no_record "${GHOSTTY[@]}"
-check "the session recorder writes nothing in tmux in Rex" no_record "${TMUX_IN_REX[@]}"
-records() { [[ -n "$(record_in "$@")" || -e "$SB/state" ]]; }
-check "the session recorder writes in Rex with REX_BLOCK alone" records "${REX[@]}"
-rm -rf "$SB/state"
-no_block_record() {
-	[[ -z "$(env CLAUDE_CODE_ENTRYPOINT=cli "${NO_BLOCK[@]}" XDG_STATE_HOME="$SB/state" \
-		bash "$recorder" claude <<<'{"session_id":"x"}')" && ! -e "$SB/state" ]]
-}
-check "the session recorder writes nothing without REX_BLOCK" no_block_record
 open_hit() {
 	rm -f "$SB/hit"
 	(cd "$SB" && env "$@" PATH="$SB/path:$PATH" EDITOR="$SB/editor" \
@@ -110,8 +94,6 @@ open_hit() {
 	cut -d' ' -f1 "$SB/hit" 2>/dev/null
 }
 check "rex-open runs the editor in place without REX_BLOCK" test "$(open_hit "${NO_BLOCK[@]}")" = editor
-check "the session recorder writes nothing for a print-mode Claude" \
-	no_record "${REX[@]}" CLAUDE_CODE_ENTRYPOINT=sdk-cli
 
 OUTSIDE=(TERM_PROGRAM=ghostty REX_SESSION=session:stale REX_BLOCK=block:stale TMUX=)
 no_rex_path=''
@@ -137,7 +119,7 @@ zsh_same() {
 	local base
 	base=$(zsh_state "$no_rex_path" :)
 	[[ "$(zsh_state "$no_rex_path" "$gate_line")" == "$base" &&
-	"$(zsh_state "$WITH_REX" "$gate_line")" == "$(zsh_state "$WITH_REX" :)" ]]
+		"$(zsh_state "$WITH_REX" "$gate_line")" == "$(zsh_state "$WITH_REX" :)" ]]
 }
 check "outside Rex the zshrc gate changes no zsh state" zsh_same
 keys_out() {

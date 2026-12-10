@@ -49,3 +49,4 @@
 .config/rex/bin/rex-urls
 .config/rex/handoff.lua
 .config/rex/bin/rex-handoff
+.config/rex/bin/rex-agent-record

@@ -130,27 +130,6 @@ rex.action{
   run = function(ctx) return agent_here(ctx, lib.AGENT) end,
 }
 
-local STATE = (os.getenv("REX_AGENT_DIR")
-  or (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rex/agents")
-  .. "/"
-
-local H = "%x%x%x%x"
-local UUID = "^" .. H .. H .. "%-" .. H .. "%-" .. H .. "%-" .. H .. "%-" .. H .. H .. H .. "$"
-
-local function record(bid)
-  local path = STATE .. bid:gsub("^block:", "") .. ".json"
-  local f = io.open(path)
-  if not f then return nil end
-  local text = f:read("*a")
-  f:close()
-  local ok, r = pcall(rex.json.decode, text)
-  if not ok or type(r) ~= "table" or r.block ~= bid then return nil end
-  if r.agent == "claude" and type(r.session_id) == "string" and r.session_id:match(UUID) then
-    return "claude --resume " .. r.session_id, path
-  end
-  return nil
-end
-
 local at_prompt, restored = lib.at_prompt, lib.restored
 
 local function reap(sid, bid)
@@ -171,26 +150,15 @@ rex.action{
   run = function()
     local all, err = sessions()
     if not all then error(err, 0) end
-    local resumed, closed, relaunched = {}, {}, {}
+    local closed, relaunched = {}, {}
     for _, s in ipairs(all) do
       local sid = s.session_id
       local bl = rex.call("session.list_blocks", { session_id = sid })
       for _, b in ipairs(bl and bl.blocks or {}) do
         local bid, label = b.block_id, b.label or ""
-        local resume, path = record(bid)
-        local float = label:match("^popup:")
-        if float then
-          if restored(sid, bid) and at_prompt(sid, bid) then
-            if reap(sid, bid) then
-              if path then os.remove(path) end
-              closed[#closed + 1] = bid
-            end
-          end
-        elseif resume and at_prompt(sid, bid) then
-          local _, werr = lib.safe_write(sid, bid, resume .. "\n")
-          if not werr then
-            os.remove(path)
-            resumed[#resumed + 1] = bid
+        if label:match("^popup:") then
+          if restored(sid, bid) and at_prompt(sid, bid) and reap(sid, bid) then
+            closed[#closed + 1] = bid
           end
         elseif RELAUNCH[label] and restored(sid, bid) and at_prompt(sid, bid) then
           local _, werr = lib.safe_write(sid, bid, RELAUNCH[label] .. "\n")
@@ -198,7 +166,7 @@ rex.action{
         end
       end
     end
-    return { resumed = resumed, count = #resumed, closed = closed, relaunched = relaunched }
+    return { closed = closed, relaunched = relaunched }
   end,
 }
 

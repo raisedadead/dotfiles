@@ -105,7 +105,7 @@ env -i USER="$USER" LOGNAME="$USER" HOME="$HOME" SHELL=/opt/homebrew/bin/zsh \
 	PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin TMPDIR="${TMPDIR:-/tmp/}" \
 	${SSH_AUTH_SOCK:+SSH_AUTH_SOCK="$SSH_AUTH_SOCK"} REX_SERVER="$SOCK" \
 	REX_TEST_AGENT="$SB/fake-agent" XDG_STATE_HOME="$SB/state-home" \
-	REX_AGENT_DIR="$SB/state-home/rex/agents" REX_TEST_EDITOR="$SB/fake-editor" \
+	REX_TEST_EDITOR="$SB/fake-editor" \
 	REX_TEST_OPEN="$SB/fake-open" REX_TEST_COPY="$SB/fake-copy" _ZO_DATA_DIR="$SB/zo" \
 	"$REXBIN" server run --listen "$SOCK" --state-dir "$SB/state" \
 	--config "$SB/cfg/init.lua" >"$SB/server.log" 2>&1 &
@@ -358,47 +358,6 @@ for _ in $(seq 20); do
 	sleep 0.5
 done
 check "rex-ask removes the pane text when the agent exits" test ! -e "$ask_dir"
-
-record_for() {
-	env TERM_PROGRAM=rex REX_SESSION="$S" REX_BLOCK="$1" TMUX= CLAUDE_CODE_ENTRYPOINT=cli \
-		XDG_STATE_HOME="$SB/state-home" bash "$SRC/bin/executable_rex-agent-record" claude \
-		<<<"{\"session_id\":\"$2\",\"cwd\":\"/x\"}"
-}
-mkdir -p "$SB/fakebin"
-printf '#!/bin/sh\necho "claude $*" >> %s/t/resumed\n' "$SB" >"$SB/fakebin/claude"
-chmod +x "$SB/fakebin/claude"
-printf '#!/bin/sh\necho "pi $*" >> %s/t/resumed\n' "$SB" >"$SB/fakebin/pi"
-chmod +x "$SB/fakebin/pi"
-prompt_pane() { split env PATH="$SB/fakebin:$PATH" zsh -f -i; }
-pi_record() {
-	jq -cn --arg b "$1" --arg f "$2" '{block: $b, agent: "pi", session_id: "p", session_file: $f}' \
-		>"$SB/state-home/rex/agents/${1#block:}.json"
-}
-U1=0a1b2c3d-0000-4000-8000-000000000001
-idle=$(prompt_pane)
-flagged=$(prompt_pane)
-reader=$(split sh -c "IFS= read -r line; echo \"\$line\" > '$SB/t/read'; exec sleep 300")
-record_for "$idle" "$U1"
-record_for "$flagged" --dangerously-skip-permissions
-record_for "$reader" 0a1b2c3d-0000-4000-8000-000000000002
-record_for "$agent" 0a1b2c3d-0000-4000-8000-000000000003
-rec() { echo "$SB/state-home/rex/agents/${1#block:}.json"; }
-recorded() {
-	jq -e --arg u "$U1" '.session_id == $u and (has("cwd") | not)' "$(rec "$idle")" >/dev/null
-}
-check "the SessionStart hook records the pane's Claude session" recorded
-pidle=$(prompt_pane)
-pi_record "$pidle" "$SB/t/pi a.jsonl"
-sleep 1
-resumed=$(R "do" -s "$S" --json agents_resume | jq -c '.resumed | sort')
-check "agents_resume resumes only a shell at its prompt with a valid Claude session" \
-	test "$resumed" = "$(jq -cn --arg a "$idle" '[$a]')"
-check "agents_resume types claude --resume" until5 file_has "$SB/t/resumed" "claude --resume $U1"
-check "agents_resume types nothing for a Pi record" not grep -q '^pi ' "$SB/t/resumed"
-check "agents_resume types nothing into a script that reads a line" test ! -e "$SB/t/read"
-check "agents_resume removes the record it used" test ! -e "$(rec "$idle")"
-check "agents_resume resumes a session once" \
-	test "$(R "do" -s "$S" --json agents_resume | jq '.resumed | length')" = 0
 
 for case_file in "$REPO"/tests/rex/cases/*.sh; do
 	[[ -e "$case_file" ]] || continue

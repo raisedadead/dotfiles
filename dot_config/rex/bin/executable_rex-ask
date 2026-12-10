@@ -19,4 +19,4 @@ if ((n == 0)); then
 	exit 0
 fi
 prompt="The file $file holds the last $n non-blank lines (at most 400) of a terminal pane."
-REX_AGENT_RECORD=0 "$agent" "$prompt Read it, then wait for my question about it."
+"$agent" "$prompt Read it, then wait for my question about it."
