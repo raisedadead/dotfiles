@@ -31,3 +31,6 @@ export GOPATH="$HOME/go"
 [[ -d "$HOME/.bin" ]] && export PATH="$HOME/.bin:$PATH"
 
 command -v wt >/dev/null 2>&1 && eval "$(wt config shell init bash)"
+
+# Vite+ bin (https://viteplus.dev)
+. "/Users/mrugesh/.config/vite-plus/env"

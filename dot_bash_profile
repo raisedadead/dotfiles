@@ -7,3 +7,6 @@
 #-----------------------------------------------------------
 
 [[ -f ~/.bashrc ]] && source ~/.bashrc
+
+# Vite+ bin (https://viteplus.dev)
+. "/Users/mrugesh/.config/vite-plus/env"

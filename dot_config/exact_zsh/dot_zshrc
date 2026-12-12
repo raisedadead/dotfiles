@@ -172,3 +172,6 @@ can_haz fnm && eval "$(fnm env --use-on-cd --version-file-strategy=recursive --r
 #-----------------------------------------------------------
 # End of .zshrc
 #-----------------------------------------------------------
+
+# Vite+ bin (https://viteplus.dev)
+. "/Users/mrugesh/.config/vite-plus/env"

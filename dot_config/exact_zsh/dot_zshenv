@@ -40,3 +40,6 @@ export GIT_EDITOR="$HOME/.bin/git-editor"
 # End of .zshenv
 #-----------------------------------------------------------
 
+
+# Vite+ bin (https://viteplus.dev)
+. "/Users/mrugesh/.config/vite-plus/env"
