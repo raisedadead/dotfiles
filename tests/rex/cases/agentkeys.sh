@@ -26,10 +26,10 @@ cycle() {
 	done
 	echo "$out"
 }
-want=$(printf '%s\n' "$agent" "$blocker" "$k_work" "$k_codex" | sort | tr '\n' ' ')
+want=$(rotate_after "$plain" "$(on_screen "$agent" "$blocker" "$k_work" "$k_codex" "$plain")")
 first=${want%% *}
 seen=$(cycle "$plain" 10 "$first")
-check "next_agent visits every agent pane in block order, skips shells and detached panes, then wraps" \
+check "next_agent visits every agent pane in screen order, skips shells and detached panes, then wraps" \
 	test "$seen" = "$want$first "
 
 k_float=$(R "do" -s "$S" --json t_restored label=drawer:agent agent=claude | jq -r .block_id)
@@ -38,7 +38,10 @@ k_layer=$(R api call -s "$S" session.view | jq -r --arg b "$k_float" \
 	'[.windows[].layers[] | select(any(.blocks[]; .block_id == $b)) | .layer_id][0]')
 R api call -s "$S" session.set_layer_state \
 	"$(jq -cn --arg s "$S" --arg l "$k_layer" '{session_id: $s, layer_id: $l, state: "minimized"}')" >/dev/null
-to_float=$(R "do" -s "$S" -b "$k_codex" --json next_agent 2>/dev/null | jq -r '.block_id // empty')
+float_order=$(rotate_after "$k_float" "$(on_screen "$agent" "$blocker" "$k_work" "$k_codex" "$k_float")")
+before_float=${float_order% }
+before_float=${before_float##* }
+to_float=$(R "do" -s "$S" -b "$before_float" --json next_agent 2>/dev/null | jq -r '.block_id // empty')
 check "next_agent goes to an agent in a minimized float" test "$to_float" = "$k_float"
 check "next_agent shows that float again" test "$(layer_state "$S" "$k_float")" = normal
 

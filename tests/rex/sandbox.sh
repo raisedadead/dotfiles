@@ -331,11 +331,30 @@ window_of() {
 	R api call -s "$S" session.view | jq -r --arg b "$1" \
 		'.windows[] | select([.layers[].blocks[].block_id] | index($b)) | .window_id'
 }
+on_screen() {
+	R api call -s "$S" session.view | jq -r --arg ids "$*" \
+		'($ids | split(" ")) as $want | [.windows[].layers[].blocks[].block_id
+		| select(. as $b | $want | index($b))] | join(" ")'
+}
+rotate_after() {
+	local at=$1 head='' tail='' x seen=0 list
+	read -ra list <<<"$2"
+	for x in "${list[@]}"; do
+		if [[ "$x" == "$at" ]]; then
+			seen=1
+		elif ((seen)); then
+			head+="$x "
+		else
+			tail+="$x "
+		fi
+	done
+	echo "$head$tail"
+}
 blocker=$(split bash -c \
 	"printf '\033]7501;state=blocked:kind=question\a'; exec -a claude sleep 300")
 sleep 0.5
 next_json=$(R "do" -s "$S" -b "$plain" --json next_waiting)
-check "next_waiting jumps to the blocked pane first" \
+check "next_waiting jumps to the blocked pane" \
 	test "$(jq -r '"\(.state) \(.block_id)"' <<<"$next_json")" = "blocked $blocker"
 
 runs_before=$(wc -l <"$SB/t/agent.cwds")

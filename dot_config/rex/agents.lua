@@ -1,28 +1,21 @@
 local lib = require("lib")
 
-local RANK = { blocked = 1, error = 2, done = 3 }
+local WAITING = { blocked = true, error = true }
 
-local function best_record(sid, b)
-  local ps = lib.bcall(sid, b.block_id, "program_status")
-  local best, agent
-  for _, r in ipairs(ps and ps.records or {}) do
-    local rank = RANK[r.state]
-    if rank then
-      if agent == nil then agent = lib.agent_in(lib.fg(sid, b.block_id) or {}) ~= nil end
-      if not agent then rank = nil end
-    end
-    local at = r.updated_at or ""
-    if rank and (not best or rank < best.rank or (rank == best.rank and at < best.at)) then
-      best = { rank = rank, at = at, state = r.state, session_id = sid, block_id = b.block_id }
-    end
-  end
-  return best
+local function agent_pane(sid, b)
+  local f = lib.fg(sid, b.block_id)
+  if f and lib.agent_in(f) then return { session_id = sid, block_id = b.block_id } end
 end
 
-local function before(a, b)
-  if a.rank ~= b.rank then return a.rank < b.rank end
-  if a.at ~= b.at then return a.at < b.at end
-  return a.block_id < b.block_id
+local function waiting_agent(sid, b)
+  local ps = lib.bcall(sid, b.block_id, "program_status")
+  for _, r in ipairs(ps and ps.records or {}) do
+    if WAITING[r.state] then
+      local w = agent_pane(sid, b)
+      if w then w.state = r.state end
+      return w
+    end
+  end
 end
 
 local function sessions()
@@ -31,36 +24,38 @@ local function sessions()
   return a.sessions or {}
 end
 
-local function placed(pick, order)
+local function screen_order()
   local all, err = sessions()
   if not all then return nil, err end
   local list = {}
   for _, s in ipairs(all) do
-    local bl = rex.call("session.list_blocks", { session_id = s.session_id })
-    for _, b in ipairs(bl and bl.blocks or {}) do
-      local w = b.placement ~= "detached" and pick(s.session_id, b)
-      if w then list[#list + 1] = w end
+    local v = rex.session.view{ session_id = s.session_id }
+    for _, w in ipairs(v and v.windows or {}) do
+      for _, l in ipairs(w.layers or {}) do
+        for _, b in ipairs(l.blocks or {}) do
+          list[#list + 1] = { session_id = s.session_id, block_id = b.block_id }
+        end
+      end
     end
   end
-  table.sort(list, order)
   return list
 end
 
-local function agent_pane(sid, b)
-  local f = lib.fg(sid, b.block_id)
-  if f and lib.agent_in(f) then return { session_id = sid, block_id = b.block_id } end
-end
-
-local function by_block(a, b) return a.block_id < b.block_id end
-
-local function go_next(ctx, list, err)
+local function go_next(ctx, pick)
+  local list, err = screen_order()
   if not list then error(err, 0) end
-  local i = 0
-  for k, w in ipairs(list) do
-    if w.block_id == ctx.block_id then i = k end
+  local at = 0
+  for k, p in ipairs(list) do
+    if p.block_id == ctx.block_id then at = k end
   end
-  local w = #list > 0 and list[i % #list + 1]
-  if not w or w.block_id == ctx.block_id then return { moved = false } end
+  local w
+  for step = 1, #list do
+    local p = list[(at + step - 1) % #list + 1]
+    if p.block_id == ctx.block_id then break end
+    w = pick(p.session_id, p)
+    if w then break end
+  end
+  if not w then return { moved = false } end
   local _, ferr = rex.session.focus_block{ session_id = w.session_id, block_id = w.block_id }
   if ferr then error(ferr, 0) end
   if w.session_id ~= ctx.session_id then
@@ -71,12 +66,12 @@ end
 
 rex.action{
   name = "next_waiting", title = "Next Waiting Agent", category = "Agents",
-  run = function(ctx) return go_next(ctx, placed(best_record, before)) end,
+  run = function(ctx) return go_next(ctx, waiting_agent) end,
 }
 
 rex.action{
   name = "next_agent", title = "Next Agent", category = "Agents",
-  run = function(ctx) return go_next(ctx, placed(agent_pane, by_block)) end,
+  run = function(ctx) return go_next(ctx, agent_pane) end,
 }
 
 local function cwd_of(ctx)
