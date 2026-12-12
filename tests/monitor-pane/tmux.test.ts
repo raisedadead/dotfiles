@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 
-const SCRIPT = resolve(import.meta.dir, "../../dot_claude/skills/cmd-watch-pane/scripts/executable_watch-pane.ts");
+const SCRIPT = process.env.WATCH_PANE_SCRIPT ?? resolve(import.meta.dir, "../../dot_claude/skills/cmd-watch-pane/scripts/executable_watch-pane.ts");
 const SOCKET = `mon-test-${process.pid}`;
 const HEADER = /^(?:error|end|match|prompt|lost)(?:,(?:error|end|match|prompt|lost))* · /;
 const state = mkdtempSync(`${tmpdir()}/watch-pane-test-`);
@@ -75,6 +75,45 @@ afterAll(() => {
   tmux("kill-server");
   rmSync(state, { recursive: true, force: true });
 });
+
+test("end: a quick command wakes the watch when the shell prompt returns", async () => {
+  const watcher = new Watcher();
+  const ends = (): string[][] => watcher.events().filter(([head]) => head?.startsWith("end") === true);
+  try {
+    await Bun.sleep(1500);
+    type("cd /tmp");
+    expect(await watcher.until(() => ends().length === 1, 10000)).toBe(true);
+
+    type("echo quick-done");
+    expect(await watcher.until(() => ends().length === 2, 10000)).toBe(true);
+    expect(ends()[1]?.some((line) => line === "quick-done")).toBe(true);
+
+    type("echo '===== 1 passed in 0.01s ====='");
+    expect(await watcher.until(() => ends().length === 3, 10000)).toBe(true);
+    type("cd /");
+    expect(await watcher.until(() => ends().length === 4, 10000)).toBe(true);
+
+    const seen = watcher.events().length;
+    tmux("send-keys", "-t", pane, "-l", "echo not-entered");
+    await Bun.sleep(6000);
+    tmux("send-keys", "-t", pane, "C-u");
+    tmux("send-keys", "-t", pane, "-l", "ls /");
+    tmux("send-keys", "-t", pane, "Tab", "Tab");
+    await Bun.sleep(6000);
+    tmux("send-keys", "-t", pane, "C-u");
+    await Bun.sleep(3000);
+    expect(watcher.events().length).toBe(seen);
+
+    type('(for i in 1 2 3 4; do sleep 4; echo "ERROR: bg $i"; done) &');
+    await Bun.sleep(20000);
+    expect(watcher.events().length - seen).toBeLessThanOrEqual(2);
+  } finally {
+    watcher.child.kill("SIGTERM");
+    await watcher.child.exited;
+    const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", TMUX: tmuxEnv, TMPDIR: state };
+    Bun.spawnSync(["bun", "--no-env-file", "--config=/dev/null", SCRIPT, "--stop", pane], { env });
+  }
+}, 95000);
 
 test(
   "the watcher wakes on errors, prompts and run ends, keeps its place across a re-arm, and reports pane death",
