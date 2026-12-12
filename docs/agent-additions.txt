@@ -7,6 +7,7 @@ claude-plugin-hook worktrunk@worktrunk PermissionRequest
 claude-plugin-hook worktrunk@worktrunk PreToolUse
 claude-plugin-hook worktrunk@worktrunk SessionEnd
 claude-plugin-hook worktrunk@worktrunk Stop
+claude-plugin-hook worktrunk@worktrunk StopFailure
 claude-plugin-hook worktrunk@worktrunk UserPromptSubmit
 claude-plugin-hook worktrunk@worktrunk WorktreeCreate
 claude-plugin-hook worktrunk@worktrunk WorktreeRemove
