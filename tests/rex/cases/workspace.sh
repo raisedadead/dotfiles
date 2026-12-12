@@ -42,3 +42,16 @@ long=$(printf 'x%.0s' $(seq 140))
 long_sid=$(sid "$(wso "$WS/plain" "$long")")
 check "workspace_open clamps a long name to the label limit" \
 	test -n "$long_sid" -a "$(label_of "$long_sid" | wc -c)" -le 129
+
+mkdir -p "$WS/split"
+split_sid=$(sid "$(wso "$WS/split" split-only)")
+sleep 0.5
+split_view() {
+	R api call -s "$split_sid" session.view |
+		jq -c '[.windows[] | [.label, [.layers[].blocks[] | .label]]]'
+}
+check "workspace_open gives no tab or pane the agent label" \
+	not grep -q agent <<<"$(split_view)"
+check "workspace_open opens two panes" \
+	test "$(R api call -s "$split_sid" session.list_blocks | jq '.blocks | length')" = 2
+check "workspace_open starts no agent" not until5 file_has "$SB/t/agent.cwds" '/ws/split$'

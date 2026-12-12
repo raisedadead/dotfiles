@@ -127,7 +127,7 @@ local function open(path, name)
     local label = free_label(name, real, taken)
     local s, err = rex.call("session.create", {
       label = label,
-      initial_windows = { { window_label = "agent", layout = LAYOUTS.agent(real) } },
+      initial_windows = { { layout = rex.layout.horizontal(0.6, shell(real), shell(real)) } },
     })
     if not s then error(err, 0) end
     sid, created, labels[s.session_id] = s.session_id, true, label
