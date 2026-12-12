@@ -1,0 +1,66 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { existsSync, statSync } from "node:fs";
+
+// security: the same test as PRIVATE_SOURCE in dot_claude/mods/rig/src/mutations.ts, so a private or encrypted source never prints its diff.
+const PRIVATE_SOURCE = /(?:^|\/)(?:(?:create|exact|external|modify|remove|symlink)_)*(?:private|encrypted)_/m;
+
+const finish = (code: number, lines: string[]): never => {
+  process.stdout.write(lines.join("\n") + "\n");
+  process.exit(code);
+};
+
+const targets = process.argv.slice(2);
+if (!targets.length) finish(2, ["usage: chezmoi-preview <target>...", "Prints the source path, status and diff of each chezmoi target. It never applies."]);
+
+const chezmoi = (...args: string[]) => {
+  const proc = Bun.spawnSync(["chezmoi", ...args], { stdout: "pipe", stderr: "pipe" });
+  const out = proc.stdout.toString().trimEnd();
+  if (proc.exitCode !== 0) finish(2, [`chezmoi: ${proc.stderr.toString().trim().split("\n").at(-1) ?? `exit ${proc.exitCode}`}`]);
+  return out;
+};
+
+// security: the rig's own secret path test (dot_claude/mods/rig/src/secrets.ts), as mcp__rig__dotfile_apply uses it; when it does not load, no diff prints.
+const secretPath = await import(`${chezmoi("source-path")}/dot_claude/mods/rig/src/secrets.ts`)
+  .then(module => module.secretPath as (path: string) => boolean)
+  .catch(() => undefined);
+const ESCAPES = /\x1b\[[0-9;]*[A-Za-z]/g;
+const HEADER = /^diff --git /gm;
+const SIDE = /^(?:---|\+\+\+) (?:"?[ab]\/)?(.*?)"?$/gm;
+const hiddenWhy = (target: string, diff: string) => {
+  if (!secretPath) return "the rig's secret test did not load";
+  const headers = diff.match(HEADER)?.length ?? 0;
+  const paths = [...diff.matchAll(SIDE)].map(match => match[1]).filter(path => path !== "/dev/null");
+  if (!headers || paths.length < headers) return "it has no file header to check";
+  return [target, ...paths].some(path => secretPath(path)) ? "it touches a secret path" : undefined;
+};
+
+const indent = (text: string) => text.split("\n").map(line => `    ${line}`);
+const report: string[] = [];
+const changed: string[] = [];
+const unmanaged: string[] = [];
+
+for (const target of targets) {
+  report.push(target);
+  const sources = chezmoi("managed", "--path-style", "source-relative", "--", target);
+  if (!sources) {
+    unmanaged.push(target);
+    const folder = existsSync(target) && statSync(target).isDirectory();
+    report.push(folder ? "  unmanaged: a folder; add each file with chezmoi add <file>, never the folder" : `  unmanaged: chezmoi add ${target}`);
+    continue;
+  }
+  report.push(`  source: ${chezmoi("source-path", "--", target)}`);
+  const status = chezmoi("status", "--", target);
+  report.push(...(status ? ["  status:", ...indent(status)] : ["  status: clean"]));
+  if (PRIVATE_SOURCE.test(sources)) {
+    report.push("  diff: skipped, a source under it is private or encrypted");
+    if (status) changed.push(target);
+    continue;
+  }
+  const diff = chezmoi("diff", "--no-pager", "--no-tty", "--color=false", "--", target).replace(ESCAPES, "");
+  const why = diff ? hiddenWhy(target, diff) : undefined;
+  report.push(...(!diff ? ["  diff: none"] : why ? [`  diff: hidden, ${why}`] : ["  diff:", ...indent(diff)]));
+  if (status || diff) changed.push(target);
+}
+
+const reasons = [changed.length ? `changed: ${changed.join(", ")}` : "", unmanaged.length ? `unmanaged: ${unmanaged.join(", ")}` : ""].filter(Boolean);
+finish(reasons.length ? 1 : 0, [reasons.join("; ") || `clean: ${targets.length} target${targets.length === 1 ? "" : "s"}`, ...report]);
