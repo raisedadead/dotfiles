@@ -24,11 +24,11 @@ visits() {
 	done
 	echo "$out"
 }
-want=$(rotate_after "$plain" "$(on_screen "$blocker" "$w1" "$w2" "$w3" "$plain")")
-seen=$(visits "$plain" 5)
+want=$(rotate_after "$plain" "$(on_screen "$blocker" "$w1" "$w2" "$w3" "$w4" "$plain")")
+seen=$(visits "$plain" 6)
 check "next_waiting visits every waiting agent in screen order, then wraps" \
 	test "$seen" = "$want${want%% *} "
-check "next_waiting skips a done agent" not grep -q "$w4" <<<"$seen"
+check "next_waiting stops at a done agent" grep -q "$w4" <<<"$seen"
 
 s3_json=$(R new --json t3 -- sh -c 'exec sleep 300')
 S3=$(jq -r .session_id <<<"$s3_json")
@@ -52,7 +52,7 @@ check "next_waiting focuses an agent in another session" test "$(focused)" = "$b
 check "next_waiting asks the app to show that session" grep -q "not delivered" <<<"$cross"
 round=$(visits "$blocker" 20 "$blocker")
 check "next_waiting goes round the waiting agents" \
-	test "$round" = "$(rotate_after "$blocker" "$(on_screen "$blocker" "$w1" "$w2" "$w3")")$blocker "
+	test "$round" = "$(rotate_after "$blocker" "$(on_screen "$blocker" "$w1" "$w2" "$w3" "$w4")")$blocker "
 check "next_waiting skips a shell's long-command record" not grep -q "$make_pane" <<<"$round"
 check "next_waiting skips a claude-code record once claude is gone" \
 	not grep -q "$gone" <<<"$round"

@@ -1,6 +1,6 @@
 local lib = require("lib")
 
-local WAITING = { blocked = true, error = true }
+local WAITING = { blocked = true, error = true, done = true }
 
 local function agent_pane(sid, b)
   local f = lib.fg(sid, b.block_id)
@@ -10,7 +10,7 @@ end
 local function waiting_agent(sid, b)
   local ps = lib.bcall(sid, b.block_id, "program_status")
   for _, r in ipairs(ps and ps.records or {}) do
-    if WAITING[r.state] then
+    if r.id == nil and WAITING[r.state] then
       local w = agent_pane(sid, b)
       if w then w.state = r.state end
       return w
@@ -43,6 +43,14 @@ local function screen_order()
   return list
 end
 
+local function start_of(list, at, pick)
+  local here = list[at]
+  if not here or pick(here.session_id, here) then return at end
+  local k = at
+  while k > 1 and list[k - 1].window_id == here.window_id do k = k - 1 end
+  return k - 1
+end
+
 local function go_next(ctx, pick)
   local list, err = screen_order()
   if not list then error(err, 0) end
@@ -50,12 +58,14 @@ local function go_next(ctx, pick)
   for k, p in ipairs(list) do
     if p.block_id == ctx.block_id then at = k end
   end
+  local from = start_of(list, at, pick)
   local w, hit
   for step = 1, #list do
-    hit = list[(at + step - 1) % #list + 1]
-    if hit.block_id == ctx.block_id then break end
-    w = pick(hit.session_id, hit)
-    if w then break end
+    hit = list[(from + step - 1) % #list + 1]
+    if hit.block_id ~= ctx.block_id then
+      w = pick(hit.session_id, hit)
+      if w then break end
+    end
   end
   if not w then return { moved = false } end
   local _, ferr = rex.session.focus_block{ session_id = w.session_id, block_id = w.block_id }
