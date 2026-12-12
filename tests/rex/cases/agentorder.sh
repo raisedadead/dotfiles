@@ -30,6 +30,18 @@ check "next_waiting goes in screen order and skips a done agent" \
 	test "$(hops next_waiting "$oa" 4)" = "$oc $ob $od other "
 check "next_waiting from a done agent goes to the next waiting one on screen" \
 	test "$(hops next_waiting "$oe" 1)" = "$od "
+hop_says() {
+	local out
+	out=$(R "do" -s "$O" -b "$1" --json next_agent 2>&1 || true)
+	grep -qF "\"block_id\": \"$2\"" <<<"$out" || return 2
+	grep -q "not delivered" <<<"$out"
+}
+check "next_agent asks the app to show another tab" hop_says "$oe" "$od"
+same_tab() {
+	hop_says "$ob" "$oe"
+	(($? == 1))
+}
+check "next_agent asks the app nothing in the same tab" same_tab
 p_json=$(R new --json order2 -- bash -c "$(ord_agent blocked)")
 P=$(jq -r .session_id <<<"$p_json")
 pa=$(jq -r '.initial_windows[0].block_ids[0]' <<<"$p_json")

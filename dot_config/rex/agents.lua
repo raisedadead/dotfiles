@@ -33,7 +33,9 @@ local function screen_order()
     for _, w in ipairs(v and v.windows or {}) do
       for _, l in ipairs(w.layers or {}) do
         for _, b in ipairs(l.blocks or {}) do
-          list[#list + 1] = { session_id = s.session_id, block_id = b.block_id }
+          list[#list + 1] = {
+            session_id = s.session_id, window_id = w.window_id, block_id = b.block_id,
+          }
         end
       end
     end
@@ -48,18 +50,19 @@ local function go_next(ctx, pick)
   for k, p in ipairs(list) do
     if p.block_id == ctx.block_id then at = k end
   end
-  local w
+  local w, hit
   for step = 1, #list do
-    local p = list[(at + step - 1) % #list + 1]
-    if p.block_id == ctx.block_id then break end
-    w = pick(p.session_id, p)
+    hit = list[(at + step - 1) % #list + 1]
+    if hit.block_id == ctx.block_id then break end
+    w = pick(hit.session_id, hit)
     if w then break end
   end
   if not w then return { moved = false } end
   local _, ferr = rex.session.focus_block{ session_id = w.session_id, block_id = w.block_id }
   if ferr then error(ferr, 0) end
-  if w.session_id ~= ctx.session_id then
-    rex.client.queue("session.select", { session_id = w.session_id })
+  local here = list[at]
+  if w.session_id ~= ctx.session_id or not here or here.window_id ~= hit.window_id then
+    rex.client.queue("session.select", { session_id = w.session_id, window_id = hit.window_id })
   end
   return { moved = true, state = w.state, session_id = w.session_id, block_id = w.block_id }
 end

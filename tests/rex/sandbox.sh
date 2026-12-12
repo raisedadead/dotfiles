@@ -353,7 +353,7 @@ rotate_after() {
 blocker=$(split bash -c \
 	"printf '\033]7501;state=blocked:kind=question\a'; exec -a claude sleep 300")
 sleep 0.5
-next_json=$(R "do" -s "$S" -b "$plain" --json next_waiting)
+next_json=$(R "do" -s "$S" -b "$plain" --json next_waiting 2>/dev/null || true)
 check "next_waiting jumps to the blocked pane" \
 	test "$(jq -r '"\(.state) \(.block_id)"' <<<"$next_json")" = "blocked $blocker"
 
