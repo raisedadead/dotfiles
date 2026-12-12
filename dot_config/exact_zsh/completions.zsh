@@ -31,13 +31,14 @@ update-completions() {
   setopt pipefail
   local tool temporary
   mkdir -p ~/.zfunc || return
-  for tool in gh op wrangler; do
+  for tool in gh op wrangler cf; do
     can_haz "$tool" || continue
     temporary=$(mktemp "$HOME/.zfunc/.completion.XXXXXXXX") || return
     case $tool in
       gh) gh completion -s zsh > "$temporary" ;;
       op) op completion zsh > "$temporary" ;;
       wrangler) wrangler complete zsh | sed -n '/^#compdef/,$p' > "$temporary" ;;
+      cf) cf complete zsh | sed -n '/^#compdef/,$p' > "$temporary" ;;
     esac
     if (( $? )) || [[ ! -s $temporary ]]; then
       rm -f -- "$temporary"

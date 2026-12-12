@@ -85,7 +85,7 @@ Keep the Ghostty shell-integration feature `path` enabled. Mouse drag selects in
 - [path.zsh](../dot_config/exact_zsh/path.zsh) prepends in order, so the last prepend wins. [dot_bashrc](../dot_bashrc) carries the fnm prepend too. Keep the two in sync. A GUI process reads no shell startup file and needs its own PATH.
 - Keep the `.zshrc` order. fzf-tab loads after compinit and before highlighting and autosuggestions. Atuin loads after fzf and owns Ctrl+R.
 - `plugins.lock` records the repository and commit of each plugin. A missing plugin clones at that commit. `zsh-plugin-update` records new pins. Capture the lock after it.
-- `rebuild-completions` handles a provider content change. `update-completions` regenerates the gh, op and wrangler providers. Run it after you upgrade those tools.
+- `rebuild-completions` handles a provider content change. `update-completions` regenerates the gh, op, wrangler and cf providers. Run it after you upgrade those tools.
 - chezmoi keeps its packaged `_chezmoi` completion with `completion.custom = false`.
 - Ctrl+T replaces the shell argument at the cursor and respects Git ignores. `<C-g>` includes the ignored entries for that call.
 - `.zshrc` and `.bashrc` load the worktrunk wrapper with `wt config shell init`. Do not run `wt config shell install`, because it writes the deployed files. An agent shell does not load the wrapper, so `wt switch` cannot change its directory there.
