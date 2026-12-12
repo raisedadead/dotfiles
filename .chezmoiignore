@@ -59,6 +59,7 @@ Library
 .wakatime.cfg
 {{- end }}
 {{- if not (stat (joinPath .chezmoi.sourceDir "dot_claude/CLAUDE.md")) }}
+.agents/skills/rex
 .bin/pi
 .claude
 .claude.json

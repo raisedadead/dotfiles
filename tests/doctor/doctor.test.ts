@@ -171,7 +171,7 @@ Total issues: 0
   skip (~/.pi/agent/install/releases missing)
   clean
 
-[warn 5/7] dangling links (~/.bin and ~/.claude/skills)
+[warn 5/7] dangling links (~/.bin, ~/.claude/skills and ~/.agents/skills/rex)
   clean
 
 [warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)
@@ -483,6 +483,14 @@ test("a skill link to a missing skill warns", () => {
   link("../../skills/gone", join(claude, "skills", "gone"));
   expect(section(run().out, "[warn 5/7]").split("\n").slice(1)).toEqual([
     "  WARN: ~/.claude/skills/gone points to a missing ../../skills/gone; reinstall the target or run its setup command",
+  ]);
+});
+
+test("the shared Rex skill link to a missing Claude copy warns", () => {
+  mkdirSync(join(home, ".agents", "skills", "rex"), { recursive: true });
+  link("../../../.claude/skills/rex/SKILL.md", join(home, ".agents", "skills", "rex", "SKILL.md"));
+  expect(section(run().out, "[warn 5/7]").split("\n").slice(1)).toEqual([
+    "  WARN: ~/.agents/skills/rex/SKILL.md points to a missing ../../../.claude/skills/rex/SKILL.md; reinstall the target or run its setup command",
   ]);
 });
 

@@ -41,7 +41,7 @@ Before an apply, read `chezmoi status` and `chezmoi diff`. Column one `M` is a t
 
 A `re-add` of an exact directory captures new children and removes source entries for deleted children. Inside an exact directory, a `re-add` of one file also captures new siblings. Inspect the directory before a capture and the source diff after it.
 
-[.chezmoiignore](../.chezmoiignore) controls deployment. Git ignores do not. Its paths are relative to `$HOME`, without a leading `/`. An untracked source file deploys. Do not track authentication, trust records, sessions, databases, logs, caches, installed plugins or app skills. Outside an exact directory, a removed source entry leaves the target in place. Remove that orphan yourself.
+[.chezmoiignore](../.chezmoiignore) controls deployment. Git ignores do not. Its paths are relative to `$HOME`, without a leading `/`. An untracked source file deploys. Do not track authentication, trust records, sessions, databases, logs, caches, installed plugins or app skills, except the Rex stub (see [Oh My Pi](#oh-my-pi)). Outside an exact directory, a removed source entry leaves the target in place. Remove that orphan yourself.
 
 Stage a shell startup change with an isolated destination and state file before a broad apply. A broken `.zshrc` affects every new shell.
 
@@ -246,7 +246,7 @@ The rig tool `mcp__rig__land` lands the branch (see `dot_claude/RIG.md`). Check:
 
 Homebrew owns the `omp` binary. The private `dot_omp/private_agent/.config.managed.yml` owns only the Catppuccin themes, compact transparent status line, and Vim input. `dot_omp/private_agent/modify_private_config.yml` merges those keys into the default profile's `~/.omp/agent/config.yml` on macOS. It leaves the existing file byte-for-byte unchanged when its settings already match.
 
-The source does not own model routing, credentials, first-run or consent state, sessions, or installed plugins. It does not change OMP's discovery, tools, or approval defaults. Neither `.omp` nor `agent` is an exact directory. See [daily use](README.md#oh-my-pi) for the capture loop.
+The source does not own model routing, credentials, first-run or consent state, sessions, or installed plugins. It does not change OMP's discovery, tools, or approval defaults. Neither `.omp` nor `agent` is an exact directory. `~/.agents/skills/rex/SKILL.md`, the Rex stub that `rex skill setup --agent pi` writes and that Pi, Codex and OpenCode read, is a link to `~/.claude/skills/rex/SKILL.md` (`dot_agents/skills/rex/symlink_SKILL.md`), so the doctor's refresh of the Claude copy covers it. See [daily use](README.md#oh-my-pi) for the capture loop.
 
 ## Operator tools
 
@@ -259,4 +259,4 @@ The source does not own model routing, credentials, first-run or consent state, 
 | `dotfiles-privatize.sh <dir> [--push]` | Moves a source directory to the private repo as branch `<dir>`. Without `--push` it prints the remaining commands                                                                           |
 | `pkill`, `pgrep`                       | Refuses an option that follows the pattern                                                                                                                                                  |
 
-The doctor warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold, and about a link in `~/.bin` or `~/.claude/skills` to a missing file. It runs at each new Claude Code session start, and the statusline shows the warning count. It detects an item after the write and does not block it. An edit to the approved list shows in `git status`, not as a warning.
+The doctor warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold, and about a link in `~/.bin`, `~/.claude/skills` or `~/.agents/skills/rex` to a missing file. It runs at each new Claude Code session start, and the statusline shows the warning count. It detects an item after the write and does not block it. An edit to the approved list shows in `git status`, not as a warning.
