@@ -1,0 +1,31 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { existsSync } from "node:fs";
+
+const git = (cwd: string, ...args: string[]) => {
+  const proc = Bun.spawnSync(["git", "-C", cwd, ...args], { stdout: "pipe", stderr: "pipe" });
+  return { code: proc.exitCode, out: proc.stdout.toString().trim() };
+};
+
+const home = process.env.HOME ?? "";
+const cwd = process.cwd();
+const fallback = `${home}/.scratchpad`;
+
+const found = git(cwd, "rev-parse", "--show-toplevel");
+const top = found.code === 0 ? found.out : "";
+if (!top) {
+  console.log(fallback);
+  process.exit(0);
+}
+
+const mainCheckout = (): string => {
+  const dirs = git(cwd, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir");
+  const [own, common] = dirs.code === 0 ? dirs.out.split("\n") : [];
+  if (!own || !common || own === common) return top;
+  const listed = git(cwd, "worktree", "list", "--porcelain");
+  const first = listed.code === 0 ? (listed.out.split("\n")[0] ?? "") : "";
+  const main = first.startsWith("worktree ") ? first.slice("worktree ".length) : "";
+  return main && !main.includes("/.git/") && existsSync(main) ? main : top;
+};
+
+const root = mainCheckout();
+console.log(git(root, "check-ignore", "-q", ".scratchpad/").code === 0 ? `${root}/.scratchpad` : fallback);

@@ -6,20 +6,25 @@ Diagnose only. Do not apply, repair, update or commit during a check. Report eac
 
 ## Choose checks for your change
 
-| Change                                         | Checks                                                                  |
-| ---------------------------------------------- | ----------------------------------------------------------------------- |
-| Documentation                                  | Local links, code blocks, preserved constraints, and `git diff --check` |
-| Shared deployment or Git hooks                 | S1 to S3; M15 and M16                                                   |
-| Claude rig mod or hook rules                   | M1, M4, S1, S2                                                          |
-| Claude validator or formatter registry         | M4                                                                      |
-| Claude plugin                                  | M1 to M3                                                                |
-| Oh My Pi config                                | S2 and O1                                                               |
-| Shell, terminal, editor, or desktop            | T1 to T13 that apply                                                    |
-| Rex config, helpers, or app settings           | R1                                                                      |
-| Rig metrics `rig-metrics`                      | G1                                                                      |
-| `ci-wait`, `rig-worktree` or `rig-verify`      | G2                                                                      |
-| Pane watch skill `cmd-watch-pane`              | `bun test ./tests/monitor-pane`, then R1                                |
-| `install.sh`, `.chezmoiignore`, or an external | X1                                                                      |
+`maint-check [<base>]` reads this table: it matches each path changed since `<base>` against the `Paths` globs, runs the checks that a script can judge, and prints the others as `BY HAND`.
+
+| Change                                                                                                | Paths                                                                                                                                                                                                                    | Checks                                                                  |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Documentation                                                                                         | `docs/**` `*.md` `.mdformat.toml` `symlink_dot_prettierignore`                                                                                                                                                           | Local links, code blocks, preserved constraints, and `git diff --check` |
+| Shared deployment or Git hooks                                                                        | `.githooks/**` `.chezmoi.toml.tmpl` `.chezmoiremove` `.gitmodules` `.gitignore` `.gitleaks*` `run_*` `**/encrypted_*` `private_dot_*` `private_dot_*/**` `dot_claude/.git*` `dot_claude/.githooks/**` `dot_1password/**` | S1 to S3; M15 and M16                                                   |
+| Claude rig mod or hook rules                                                                          | `dot_claude/mods/**` `dot_claude/hooks/**`                                                                                                                                                                               | M1, M4, S1, S2                                                          |
+| Claude rig text: kernel, rules, skills, styles                                                        | `dot_claude/*.md` `dot_claude/{rules,skills,output-styles,agents,themes,fixtures}/**` `dot_claude/keybindings.json`                                                                                                      | M1, S1, S2                                                              |
+| Claude validator or formatter registry                                                                | `dot_claude/mods/rig/src/{validators,formatters}.*`                                                                                                                                                                      | M4                                                                      |
+| Claude plugin or MCP server                                                                           | `dot_claude/.settings.managed.json` `dot_claude/modify_settings.json` `modify_private_dot_claude.json`                                                                                                                   | M1 to M3                                                                |
+| Doctor or bootstrap                                                                                   | `exact_dot_bin/executable_chezmoi-claude-*` `exact_dot_bin/executable_claude-flag-audit.sh` `tests/doctor/**`                                                                                                            | M1, then `bun test ./tests/doctor`                                      |
+| Oh My Pi config                                                                                       | `dot_omp` `dot_omp/**`                                                                                                                                                                                                   | S2 and O1                                                               |
+| Shell, terminal, editor, or desktop                                                                   | `dot_zshenv` `dot_bash*` `dot_nanorc` `dot_gitconfig` `empty_dot_hushlogin` `dot_config/**` `dot_terraform.d/**` `Library/**` `tests/switcher/**`                                                                        | T1 to T13 that apply                                                    |
+| Rex config, helpers, or app settings                                                                  | `dot_config/rex/**` `tests/rex/**` `run_*rex*`                                                                                                                                                                           | R1                                                                      |
+| Rig metrics `rig-metrics`                                                                             | `exact_dot_bin/executable_rig-metrics` `tests/rig-metrics/**`                                                                                                                                                            | G1                                                                      |
+| Job scripts `ci-wait`, `rig-worktree`, `rig-verify`, `maint-check`, `chezmoi-preview`, `scratch-path` | `exact_dot_bin/executable_{ci-wait,rig-worktree,rig-verify,maint-check,chezmoi-preview,scratch-path}` `tests/{ci-wait,rig-worktree,rig-verify,maint-check,chezmoi-preview,scratch-path}/**`                              | G2                                                                      |
+| Another `~/.bin` script                                                                               | `exact_dot_bin/**` `tests/**`                                                                                                                                                                                            | S1, and the script's own tests                                          |
+| Pane watch skill `cmd-watch-pane`                                                                     | `dot_claude/skills/cmd-watch-pane/**` `tests/monitor-pane/**`                                                                                                                                                            | `bun test ./tests/monitor-pane`, then R1                                |
+| `install.sh`, `.chezmoiignore`, or an external                                                        | `install.sh` `.chezmoiignore` `.chezmoiexternal.toml.tmpl`                                                                                                                                                               | X1                                                                      |
 
 ## Shared deployment
 
@@ -29,7 +34,7 @@ Diagnose only. Do not apply, repair, update or commit during a check. Report eac
 chezmoi status
 ```
 
-Run `chezmoi diff <target>` for each named path that is not private. For a private path, report the status line only.
+Run `chezmoi-preview <target>` for each named path. It skips the diff of a private path.
 
 Expected: An empty status.
 
@@ -206,7 +211,7 @@ Expected: Exit 0.
 ### G2: Job scripts
 
 ```sh
-cd ~/.dotfiles && bun test ./tests/ci-wait ./tests/rig-worktree ./tests/rig-verify
+cd ~/.dotfiles && bun test ./tests/ci-wait ./tests/rig-worktree ./tests/rig-verify ./tests/maint-check ./tests/chezmoi-preview ./tests/scratch-path
 ```
 
 Expected: Exit 0.
