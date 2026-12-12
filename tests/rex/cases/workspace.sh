@@ -34,6 +34,12 @@ two_clones() {
 }
 check "two clones with one basename get two sessions and two labels" two_clones
 
+balanced() {
+	R api call session.view "{\"session_id\":\"$(sid "$c1")\"}" 2>/dev/null |
+		jq -e '[.. | objects | select(has("rect") and has("block_id")) | .rect[2]] | length == 2 and all(. == 0.5)' >/dev/null
+}
+check "workspace_open opens its two panes balanced" balanced
+
 missing=$(wso "$WS/a/gone" proj-gone)
 check "workspace_open refuses a missing directory" grep -q "no such directory" <<<"$missing"
 check "a missing directory gets no session" \
