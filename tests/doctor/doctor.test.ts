@@ -157,25 +157,28 @@ const CLEAN = `[1/5] chezmoi status (managed-file modifications)
   clean
 
 Total issues: 0
-[warn 1/6] first-party plugin drift (installed sha vs claude-code-plugins origin/main)
+[warn 1/7] first-party plugin drift (installed sha vs claude-code-plugins origin/main)
   skip (installed_plugins.json missing)
 
-[warn 2/6] safeguard toggle (switchModelsOnFlag=false in source + live settings.json)
+[warn 2/7] safeguard toggle (switchModelsOnFlag=false in source + live settings.json)
   clean
 
-[warn 3/6] rig version gate (validate, type check and tests after a Claude Code update)
+[warn 3/7] rig version gate (validate, type check and tests after a Claude Code update)
   skip (no host types; Claude Code writes them when it loads the rig)
 
-[warn 4/6] AI release stores (Codex daemon and Pi keep at most two releases)
+[warn 4/7] AI release stores (Codex daemon and Pi keep at most two releases)
   skip (~/.codex/packages/app-server-daemon/releases missing)
   skip (~/.pi/agent/install/releases missing)
   clean
 
-[warn 5/6] dangling links (~/.bin and ~/.claude/skills)
+[warn 5/7] dangling links (~/.bin and ~/.claude/skills)
   clean
 
-[warn 6/6] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)
+[warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)
   clean
+
+[warn 7/7] Rex skill and hook (source vs rex skill setup)
+  skip (rex missing)
 
 `;
 
@@ -378,7 +381,7 @@ test("plugin drift warns only when origin/main changes the plugin after the inst
   const c3 = git(own, "rev-parse", "HEAD");
   const installed = (sha: string) =>
     json(join(claude, "plugins", "installed_plugins.json"), { plugins: { "whetstone@raisedadead-plugins": [{ gitCommitSha: sha }], "x@other": [{}] } });
-  const drift = () => section(run([], { env }).out, "[warn 1/6]").split("\n").slice(1);
+  const drift = () => section(run([], { env }).out, "[warn 1/7]").split("\n").slice(1);
 
   git(own, "update-ref", "refs/remotes/origin/main", c1);
   installed(c1);
@@ -402,7 +405,7 @@ test("plugin drift warns only when origin/main changes the plugin after the inst
 test("the safeguard toggle warns unless both settings files hold false", () => {
   json(join(claude, "settings.json"), { ...SETTINGS, switchModelsOnFlag: true });
   put(join(home, ".bin", "claude-flag-audit.sh"), "#!/bin/sh\necho 'total 3 flag(s) last 7d 3'\n", 0o755);
-  expect(section(run().out, "[warn 2/6]").split("\n").slice(1)).toEqual([
+  expect(section(run().out, "[warn 2/7]").split("\n").slice(1)).toEqual([
     "  WARN: switchModelsOnFlag != false in ~/.claude/settings.json (got: true) — safeguard flag will silently switch model; re-flip via /config",
     "  note: 3 safeguard flag(s) in last 7 days — claude-flag-audit.sh 7",
   ]);
@@ -410,7 +413,7 @@ test("the safeguard toggle warns unless both settings files hold false", () => {
   rmSync(join(claude, "settings.json"));
   rmSync(join(home, ".bin", "claude-flag-audit.sh"));
   const r = run();
-  expect(section(r.out, "[warn 2/6]").split("\n").slice(1)).toEqual([
+  expect(section(r.out, "[warn 2/7]").split("\n").slice(1)).toEqual([
     "  WARN: switchModelsOnFlag != false in ~/.dotfiles/dot_claude/.settings.managed.json (got: null) — safeguard flag will silently switch model; re-flip via /config",
     "  skip (~/.claude/settings.json missing)",
   ]);
@@ -424,7 +427,7 @@ test("the rig gate re-tests the committed rig only on a new Claude Code version"
   stub("claude", 'case "$1" in --version) echo "9.9.2 (Claude Code)" ;; *) echo "claude $*" ;; esac');
   stub("bun", 'printf \'%s %s\\n\' "$PWD" "$*" >> "$DOCTOR_CTL/bun-calls"; ls -A "$PWD/../.." > "$DOCTOR_CTL/gate-root"; echo "bun $*"; exit "$(cat "$DOCTOR_CTL/bun-rc" 2>/dev/null || echo 0)"');
   stub("bunx", "exit 0");
-  const gate = () => section(run().out, "[warn 3/6]").split("\n").slice(1);
+  const gate = () => section(run().out, "[warn 3/7]").split("\n").slice(1);
 
   put(types, "// Written by Claude Code 9.9.1.\nexport {};\n");
   put(verified, "9.9.1\n");
@@ -455,20 +458,20 @@ test("the rig gate re-tests the committed rig only on a new Claude Code version"
 test("release stores warn above two releases", () => {
   for (const name of ["r1", "r2", "r3"]) mkdirSync(join(home, ".codex", "packages", "app-server-daemon", "releases", name), { recursive: true });
   for (const name of ["r1", "r2"]) mkdirSync(join(home, ".pi", "agent", "install", "releases", name), { recursive: true });
-  const lines = section(run().out, "[warn 4/6]").split("\n").slice(1);
+  const lines = section(run().out, "[warn 4/7]").split("\n").slice(1);
   expect(lines.length).toBe(1);
   expect(lines[0]).toMatch(/^ {2}WARN: ~\/\.codex\/packages\/app-server-daemon\/releases holds 3 releases \(\S+\); keep only the newest two$/);
   const pi = join(base, "pi");
   mkdirSync(join(pi, "a"), { recursive: true });
   const r = run([], { env: { CODEX_RELEASES: join(base, "none"), PI_RELEASES: pi } });
-  expect(section(r.out, "[warn 4/6]").split("\n").slice(1)).toEqual([`  skip (${base}/none missing)`, "  clean"]);
+  expect(section(r.out, "[warn 4/7]").split("\n").slice(1)).toEqual([`  skip (${base}/none missing)`, "  clean"]);
 });
 
 test("a link to a missing file warns", () => {
   link("/bin/sh", join(home, ".bin", "ok"));
   link(join(home, "missing"), join(home, ".bin", "gone"));
   const r = run();
-  expect(section(r.out, "[warn 5/6]").split("\n").slice(1)).toEqual([
+  expect(section(r.out, "[warn 5/7]").split("\n").slice(1)).toEqual([
     `  WARN: ~/.bin/gone points to a missing ${home}/missing; reinstall the target or run its setup command`,
   ]);
   expect(r.code).toBe(0);
@@ -478,7 +481,7 @@ test("a skill link to a missing skill warns", () => {
   mkdirSync(join(home, "skills", "ok"), { recursive: true });
   link("../../skills/ok", join(claude, "skills", "ok"));
   link("../../skills/gone", join(claude, "skills", "gone"));
-  expect(section(run().out, "[warn 5/6]").split("\n").slice(1)).toEqual([
+  expect(section(run().out, "[warn 5/7]").split("\n").slice(1)).toEqual([
     "  WARN: ~/.claude/skills/gone points to a missing ../../skills/gone; reinstall the target or run its setup command",
   ]);
 });
@@ -506,8 +509,8 @@ test("agent additions warn until they are removed or approved", () => {
   mkdirSync(join(claude, "skills"), { recursive: true });
   mkdirSync(join(home, ".codex", "rules"), { recursive: true });
   managed(join(claude, "settings.json"), join(claude, "agents", "a.md"), join(claude, "CLAUDE.md"), join(claude, "rules", "sub"), rig, join(rig, "hooks"), join(rig, "hooks", "hooks.json"));
-  const head = "[warn 6/6] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)";
-  expect(section(run().out, "[warn 6/6]")).toBe(`${head}\n  clean`);
+  const head = "[warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)";
+  expect(section(run().out, "[warn 6/7]")).toBe(`${head}\n  clean`);
 
   json(join(claude, "settings.json"), {
     switchModelsOnFlag: false,
@@ -577,19 +580,19 @@ test("agent additions warn until they are removed or approved", () => {
     "codex-instructions AGENTS.md",
     "codex-instructions AGENTS.override.md",
   ];
-  const lines = section(r.out, "[warn 6/6]").split("\n").slice(1);
+  const lines = section(r.out, "[warn 6/7]").split("\n").slice(1);
   expect(lines).toEqual([...items].sort().map(item => `  WARN: agent addition: ${item} - remove it, or add this item to docs/agent-additions.txt`));
   expect(r.out).not.toContain("\u001b");
 
   put(additions, `${items.join("\n")}\n`);
-  expect(section(run().out, "[warn 6/6]")).toBe(`${head}\n  clean`);
+  expect(section(run().out, "[warn 6/7]")).toBe(`${head}\n  clean`);
 
   put(join(claude, "settings.json"), "not json");
-  expect(section(run().out, "[warn 6/6]")).toContain(
+  expect(section(run().out, "[warn 6/7]")).toContain(
     "\n  WARN: agent addition: unreadable .claude/settings.json - remove it, or add this item to docs/agent-additions.txt",
   );
   put(join(ctl, "managed"), "");
-  expect(section(run().out, "[warn 6/6]")).toBe(`${head}\n  WARN: agent addition: check skipped (chezmoi managed list empty)`);
+  expect(section(run().out, "[warn 6/7]")).toBe(`${head}\n  WARN: agent addition: check skipped (chezmoi managed list empty)`);
 });
 
 test("--rewake in a background session exits 0 and leaves the marker", () => {
@@ -608,7 +611,9 @@ test("--rewake with issues wakes the model and records the warnings", () => {
   expect(r.out).toBe("");
   expect(r.err).toStartWith("chezmoi-claude-doctor: issues found. Run ~/.bin/chezmoi-claude-doctor");
   expect(r.err).toContain(`\n[3/5] shape (unmanaged top-level *.{md|toml|yaml|yml|kdl|ini})\n  ORPHAN: ${claude}/notes.md\n`);
-  expect(r.err).toEndWith("[warn 6/6] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)\n  clean\n");
+  expect(r.err).toEndWith(
+    "[warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)\n  clean\n\n[warn 7/7] Rex skill and hook (source vs rex skill setup)\n  skip (rex missing)\n",
+  );
   expect(readFileSync(marker(), "utf8")).toBe(`~/.bin/gone points to a missing ${home}/missing; reinstall the target or run its setup command\n`);
 });
 
@@ -693,4 +698,152 @@ test("--rewake does not wait for a stdin that stays open", async () => {
   proc.kill();
   expect(code).toBe(0);
   expect(Date.now() - started).toBeLessThan(5000);
+});
+
+const REX_HEAD = "[warn 7/7] Rex skill and hook (source vs rex skill setup)";
+const REX_CORE = "rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true";
+const REX_CMD = `/bin/sh -c '${REX_CORE}'`;
+const GATED = `/bin/sh -c '[ "$TERM_PROGRAM" = rex ] && [ -n "$REX_BLOCK" ] && [ -z "$TMUX" ] || exit 0; ${REX_CORE}'`;
+const STUB = "---\nname: rex\n---\nstub v2\n";
+const REGEN =
+  "  WARN: regenerated dot_claude/skills/rex/SKILL.md from rex skill setup: review and commit it in dot_claude, bump the gitlink, then home apply ~/.claude/skills/rex";
+
+const startHooks = (...hooks: unknown[]) => ({ hooks: { SessionStart: hooks.map(hook => ({ hooks: [hook] })) } });
+
+const rexStub = (opts: { skill?: string | null; hook?: unknown; mode?: "fail" | "hang" } = {}) => {
+  const skill = opts.skill === undefined ? STUB : opts.skill;
+  if (skill !== null) put(join(ctl, "rex-skill"), skill);
+  json(join(ctl, "rex-settings"), opts.hook === null ? {} : startHooks(opts.hook ?? { type: "command", command: REX_CMD, timeout: 5 }));
+  stub(
+    "rex",
+    `[ -n "$CLAUDE_CONFIG_DIR" ] || exit 1
+printf '%s\\n' "$*" > "$DOCTOR_CTL/rex-args"
+env > "$DOCTOR_CTL/rex-env"
+${opts.mode === "fail" ? "exit 3" : opts.mode === "hang" ? "sleep 5" : ""}
+mkdir -p "$CLAUDE_CONFIG_DIR/skills/rex"
+[ -f "$DOCTOR_CTL/rex-skill" ] && cp "$DOCTOR_CTL/rex-skill" "$CLAUDE_CONFIG_DIR/skills/rex/SKILL.md"
+cp "$DOCTOR_CTL/rex-settings" "$CLAUDE_CONFIG_DIR/settings.json"`,
+  );
+};
+
+const ourHook = (hook: unknown | null = { type: "command", command: GATED, timeout: 5 }) => {
+  const doctorHook = { type: "command", command: "doctor --rewake", timeout: 120 };
+  json(join(sub, ".settings.managed.json"), { ...SETTINGS, ...startHooks(...(hook === null ? [doctorHook] : [doctorHook, hook])) });
+};
+
+const sourceSkill = (text: string, commit = true) => {
+  put(join(sub, "skills", "rex", "SKILL.md"), text);
+  if (!commit) return;
+  git(sub, "add", "skills/rex/SKILL.md");
+  git(sub, "commit", "-q", "-m", "skill");
+};
+
+const rexSection = (args: string[] = [], env: Record<string, string> = {}) =>
+  section(run(args, { env }).out, REX_HEAD).split("\n").slice(1);
+
+test("Rex skill: no rex on PATH skips the check", () => {
+  expect(rexSection()).toEqual(["  skip (rex missing)"]);
+});
+
+test("Rex skill: a matching skill and hook are clean, run isolated, and leave no temp home", () => {
+  rexStub();
+  ourHook();
+  sourceSkill(STUB);
+  expect(rexSection([], { XDG_STATE_HOME: home, CODEX_HOME: home, PI_CODING_AGENT_DIR: home })).toEqual(["  clean"]);
+  expect(readFileSync(join(ctl, "rex-args"), "utf8")).toBe("skill setup --agent claude --session-naming=false\n");
+  const childEnv = readFileSync(join(ctl, "rex-env"), "utf8");
+  const temp = /^HOME=(.*)$/m.exec(childEnv)?.[1] ?? "";
+  expect(temp).not.toBe(home);
+  expect(childEnv).toContain(`CLAUDE_CONFIG_DIR=${temp}/.claude\n`);
+  expect(childEnv).not.toMatch(/^(XDG_STATE_HOME|CODEX_HOME|PI_CODING_AGENT_DIR)=/m);
+  expect(existsSync(temp)).toBe(false);
+});
+
+test("Rex skill: a new stub is written over the source and warned", () => {
+  rexStub();
+  ourHook();
+  sourceSkill("old stub\n");
+  expect(rexSection()).toEqual([REGEN]);
+  expect(readFileSync(join(sub, "skills", "rex", "SKILL.md"), "utf8")).toBe(STUB);
+});
+
+test("Rex skill: a missing source copy is written and warned", () => {
+  rexStub();
+  ourHook();
+  expect(rexSection()).toEqual([REGEN]);
+  expect(readFileSync(join(sub, "skills", "rex", "SKILL.md"), "utf8")).toBe(STUB);
+});
+
+test("Rex skill: --quiet leaves the source copy alone", () => {
+  rexStub();
+  ourHook();
+  sourceSkill("old stub\n");
+  expect(run(["--quiet"]).out).toBe("");
+  expect(readFileSync(join(sub, "skills", "rex", "SKILL.md"), "utf8")).toBe("old stub\n");
+});
+
+test("Rex skill: an uncommitted copy keeps the warning on a later run", () => {
+  rexStub();
+  ourHook();
+  sourceSkill("old stub\n");
+  rexSection();
+  expect(rexSection()).toEqual([REGEN]);
+});
+
+test("Rex skill: a failed setup warns and checks nothing else", () => {
+  rexStub({ mode: "fail" });
+  expect(rexSection()).toEqual(["  WARN: rex skill setup failed (exit 3); the Rex skill and hook were not checked"]);
+});
+
+test("Rex skill: a setup that writes no skill warns", () => {
+  rexStub({ skill: null });
+  expect(rexSection()).toEqual(["  WARN: rex skill setup wrote no skill file; the Rex skill and hook were not checked"]);
+});
+
+test("Rex skill: a hung setup is stopped at the timeout", () => {
+  rexStub({ mode: "hang" });
+  const started = Date.now();
+  expect(rexSection([], { REX_SETUP_TIMEOUT_MS: "300" })).toEqual([
+    "  WARN: rex skill setup failed (timeout); the Rex skill and hook were not checked",
+  ]);
+  expect(Date.now() - started).toBeLessThan(4000);
+});
+
+test("Rex skill: a changed hook core warns with both commands", () => {
+  const changed = "/bin/sh -c 'rex __internal session-start --agent claude --new-flag 2>/dev/null || true'";
+  rexStub({ hook: { type: "command", command: changed, timeout: 5 } });
+  ourHook();
+  sourceSkill(STUB);
+  expect(rexSection()).toEqual([
+    `  WARN: Rex's session-start hook differs from ours in dot_claude/.settings.managed.json; rex: ${changed} (timeout 5); ours: ${GATED} (timeout 5)`,
+  ]);
+});
+
+test("Rex skill: a timeout difference warns", () => {
+  rexStub({ hook: { type: "command", command: REX_CMD, timeout: 10 } });
+  ourHook();
+  sourceSkill(STUB);
+  expect(rexSection()).toEqual([
+    `  WARN: Rex's session-start hook differs from ours in dot_claude/.settings.managed.json; rex: ${REX_CMD} (timeout 10); ours: ${GATED} (timeout 5)`,
+  ]);
+});
+
+test("Rex skill: an unwrapped Rex command is compared whole", () => {
+  const bare = "rex __internal session-start --agent claude";
+  rexStub({ hook: { type: "command", command: bare, timeout: 5 } });
+  ourHook();
+  sourceSkill(STUB);
+  expect(rexSection()).toEqual([
+    `  WARN: Rex's session-start hook differs from ours in dot_claude/.settings.managed.json; rex: ${bare} (timeout 5); ours: ${GATED} (timeout 5)`,
+  ]);
+});
+
+test("Rex skill: a missing hook on either side warns", () => {
+  rexStub({ hook: null });
+  ourHook();
+  sourceSkill(STUB);
+  expect(rexSection()).toEqual(["  WARN: rex skill setup wrote no session-start hook"]);
+  rexStub();
+  ourHook(null);
+  expect(rexSection()).toEqual(["  WARN: dot_claude/.settings.managed.json has no rex session-start hook"]);
 });

@@ -912,6 +912,131 @@ function checkLinks(): number {
   return rc;
 }
 
+const REX_TIMEOUT_MS = Number(env("REX_SETUP_TIMEOUT_MS")) || 10_000;
+const REX_HOOK = "rex __internal session-start";
+const REX_ISOLATE = new Set([
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+  "XDG_CACHE_HOME",
+  "CODEX_HOME",
+  "OPENCODE_CONFIG_DIR",
+  "PI_CODING_AGENT_DIR",
+]);
+const REX_REGEN =
+  "regenerated dot_claude/skills/rex/SKILL.md from rex skill setup: review and commit it in dot_claude, bump the gitlink, then home apply ~/.claude/skills/rex";
+
+type Hook = { command: string; timeout: Json };
+
+function rexHook(file: string): Hook | undefined {
+  try {
+    for (const root of readJson(file)) {
+      const groups = get(get(root, "hooks"), "SessionStart");
+      for (const group of Array.isArray(groups) ? groups : []) {
+        const hooks = get(group, "hooks");
+        for (const hook of Array.isArray(hooks) ? hooks : []) {
+          const command = get(hook, "command");
+          if (typeof command === "string" && command.includes(REX_HOOK)) return { command, timeout: get(hook, "timeout") };
+        }
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function rexSetup(home: string): string {
+  const childEnv: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !REX_ISOLATE.has(name)) childEnv[name] = value;
+  }
+  childEnv.HOME = home;
+  childEnv.CLAUDE_CONFIG_DIR = `${home}/.claude`;
+  try {
+    const proc = Bun.spawnSync(["rex", "skill", "setup", "--agent", "claude", "--session-naming=false"], {
+      env: childEnv,
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+      timeout: REX_TIMEOUT_MS,
+    });
+    if (proc.exitCode === 0) return "";
+    return proc.exitCode === null ? "timeout" : `exit ${proc.exitCode}`;
+  } catch {
+    return "exit 127";
+  }
+}
+
+function rexHookDiff(home: string): number {
+  const theirs = rexHook(`${home}/.claude/settings.json`);
+  if (!theirs) {
+    log("  WARN: rex skill setup wrote no session-start hook");
+    return 1;
+  }
+  const ours = rexHook(`${S.privSource}/dot_claude/.settings.managed.json`);
+  if (!ours) {
+    log("  WARN: dot_claude/.settings.managed.json has no rex session-start hook");
+    return 1;
+  }
+  const core = /^\/bin\/sh -c '(.*)'$/s.exec(theirs.command)?.[1] ?? theirs.command;
+  if (ours.command.endsWith(`; ${core}'`) && ours.timeout === theirs.timeout) return 0;
+  log(
+    `  WARN: Rex's session-start hook differs from ours in dot_claude/.settings.managed.json; rex: ${theirs.command} (timeout ${theirs.timeout}); ours: ${ours.command} (timeout ${ours.timeout})`,
+  );
+  return 1;
+}
+
+function rexCompare(home: string): number {
+  const failed = rexSetup(home);
+  if (failed) {
+    log(`  WARN: rex skill setup failed (${failed}); the Rex skill and hook were not checked`);
+    return 1;
+  }
+  const made = read(`${home}/.claude/skills/rex/SKILL.md`);
+  if (made === undefined) {
+    log("  WARN: rex skill setup wrote no skill file; the Rex skill and hook were not checked");
+    return 1;
+  }
+  const repo = `${S.privSource}/dot_claude`;
+  const copy = `${repo}/skills/rex/SKILL.md`;
+  let rc = 0;
+  if (read(copy) !== made) {
+    if (!S.quiet) {
+      attempt(() => {
+        mkdirSync(`${repo}/skills/rex`, { recursive: true });
+        writeFileSync(copy, made);
+      });
+    }
+    rc = 1;
+  } else if (sh(["git", "-C", repo, "status", "--porcelain", "--", "skills/rex/SKILL.md"]).out.trim()) {
+    rc = 1;
+  }
+  if (rc) log(`  WARN: ${REX_REGEN}`);
+  rc |= rexHookDiff(home);
+  if (rc === 0) log("  clean");
+  return rc;
+}
+
+function checkRex(): number {
+  if (!which("rex")) {
+    log("  skip (rex missing)");
+    return 0;
+  }
+  let home: string;
+  try {
+    home = mkdtempSync(`${tmpdir()}/rex-skill.`);
+  } catch {
+    log("  WARN: no temp folder for rex skill setup");
+    return 1;
+  }
+  try {
+    return rexCompare(home);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
 function jqItems(file: string, fn: (root: Json, emit: (item: Json) => void) => void): string {
   if (!existsSync(file)) return "";
   let out = "";
@@ -1223,12 +1348,13 @@ function runChecks(): number {
   }
   log(`Total issues: ${total}`);
   const warns = [
-    ["[warn 1/6] first-party plugin drift (installed sha vs claude-code-plugins origin/main)", checkPluginSrcDrift],
-    ["[warn 2/6] safeguard toggle (switchModelsOnFlag=false in source + live settings.json)", checkSafeguard],
-    ["[warn 3/6] rig version gate (validate, type check and tests after a Claude Code update)", checkRigGate],
-    ["[warn 4/6] AI release stores (Codex daemon and Pi keep at most two releases)", checkAiReleases],
-    ["[warn 5/6] dangling links (~/.bin and ~/.claude/skills)", checkLinks],
-    ["[warn 6/6] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)", checkAdditions],
+    ["[warn 1/7] first-party plugin drift (installed sha vs claude-code-plugins origin/main)", checkPluginSrcDrift],
+    ["[warn 2/7] safeguard toggle (switchModelsOnFlag=false in source + live settings.json)", checkSafeguard],
+    ["[warn 3/7] rig version gate (validate, type check and tests after a Claude Code update)", checkRigGate],
+    ["[warn 4/7] AI release stores (Codex daemon and Pi keep at most two releases)", checkAiReleases],
+    ["[warn 5/7] dangling links (~/.bin and ~/.claude/skills)", checkLinks],
+    ["[warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)", checkAdditions],
+    ["[warn 7/7] Rex skill and hook (source vs rex skill setup)", checkRex],
   ] as const;
   for (const [head, check] of warns) {
     log(head);

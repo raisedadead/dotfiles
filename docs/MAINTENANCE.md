@@ -219,7 +219,7 @@ Expected: Exit 0.
 ~/.bin/chezmoi-claude-doctor
 ```
 
-After a change to the doctor, run `cd ~/.dotfiles && bun test ./tests/doctor`. For a `WARN: agent addition:` line, remove the item or add its `<kind> <name>` line to [agent-additions.txt](agent-additions.txt).
+After a change to the doctor, run `cd ~/.dotfiles && bun test ./tests/doctor`. For a `WARN: agent addition:` line, remove the item or add its `<kind> <name>` line to [agent-additions.txt](agent-additions.txt). For a `regenerated dot_claude/skills/rex/SKILL.md` line, read the diff in `dot_claude`, commit it there, bump the gitlink, then run `home apply ~/.claude/skills/rex`. For a `session-start hook differs` line, compare Rex's new hook with ours in `dot_claude/.settings.managed.json` and update ours; keep its gate and `--feature-session-naming=false`.
 
 Expected: Exit 0. No `WARN:`, `ORPHAN:` or `LINT:` line.
 
@@ -229,7 +229,7 @@ Expected: Exit 0. No `WARN:`, `ORPHAN:` or `LINT:` line.
 claude plugin list
 ```
 
-Expected: The expected plugins are enabled. Doctor check `[warn 1/6]` shows no first-party drift.
+Expected: The expected plugins are enabled. Doctor check `[warn 1/7]` shows no first-party drift.
 
 ### M3
 
