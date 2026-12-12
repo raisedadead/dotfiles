@@ -41,7 +41,7 @@ const HELP = [
   "# Usage:",
   "#   chezmoi-claude-doctor           # report + non-zero exit on drift",
   "#   chezmoi-claude-doctor --quiet   # exit code only",
-  "#   chezmoi-claude-doctor --rewake  # hook mode: issues on stderr with exit 2; WARN lines to ~/.claude/markers/doctor-warnings.txt",
+  "#   chezmoi-claude-doctor --rewake  # hook mode: issues on stderr with exit 2, but ORPHAN-only exits 0; WARN and ORPHAN lines to ~/.claude/markers/doctor-warnings.txt",
 ].join("\n");
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -1331,7 +1331,9 @@ function checkSubmodule() {
   }
 }
 
-function runChecks(): number {
+type Checked = { rc: number; orphanOnly: boolean };
+
+function runChecks(): Checked {
   checkSubmodule();
   const issues = [
     ["[1/5] chezmoi status (managed-file modifications)", checkStatus],
@@ -1341,9 +1343,12 @@ function runChecks(): number {
     ["[5/5] lint (enabledPlugins/mcpServers shape, CC version, skill name)", checkLint],
   ] as const;
   let total = 0;
+  let orphans = 0;
   for (const [head, check] of issues) {
     log(head);
-    total += check();
+    const found = check();
+    total += found;
+    if (check === checkCoverage || check === checkShape) orphans += found;
     log("");
   }
   log(`Total issues: ${total}`);
@@ -1361,7 +1366,18 @@ function runChecks(): number {
     check();
     log("");
   }
-  return total === 0 ? 0 : 1;
+  return { rc: total === 0 ? 0 : 1, orphanOnly: total > 0 && total === orphans };
+}
+
+function orphanLines(report: string): string {
+  const prefix = new RegExp(`^${SPACE}*ORPHAN: `);
+  return chomp(
+    report
+      .split("\n")
+      .filter(line => prefix.test(line))
+      .map(line => `orphan: ${line.replace(prefix, "")}`)
+      .join("\n"),
+  );
 }
 
 function warnLines(report: string): string {
@@ -1417,9 +1433,10 @@ function rewakeAdditions(): boolean {
   return writeWarnings(chomp(`${kept}\n${added}\n`.split("\n").filter(Boolean).join("\n")));
 }
 
-function rewakeFinish(rc: number, report: string): number {
-  if (!writeWarnings(warnLines(report))) remove(`${S.claudeDir}/markers/doctor-warnings.txt`);
-  if (rc === 0) return 0;
+function rewakeFinish({ rc, orphanOnly }: Checked, report: string): number {
+  const marked = [warnLines(report), orphanLines(report)].filter(Boolean).join("\n");
+  if (!writeWarnings(marked)) remove(`${S.claudeDir}/markers/doctor-warnings.txt`);
+  if (rc === 0 || orphanOnly) return 0;
   err("chezmoi-claude-doctor: issues found. Run ~/.bin/chezmoi-claude-doctor for the full report.");
   err(report);
   return 2;
@@ -1463,21 +1480,21 @@ async function main(): Promise<number> {
     }
     if (mode === "rewake") {
       const report: string[] = [];
-      let rc: number;
+      let checked: Checked;
       S.sink = report;
       S.errTo = "sink";
       try {
-        rc = runChecks();
+        checked = runChecks();
       } catch (error) {
         if (!(error instanceof Exit)) throw error;
-        rc = error.code;
+        checked = { rc: error.code, orphanOnly: false };
       } finally {
         S.sink = null;
         S.errTo = "stderr";
       }
-      return rewakeFinish(rc, chomp(report.join("\n")));
+      return rewakeFinish(checked, chomp(report.join("\n")));
     }
-    return runChecks();
+    return runChecks().rc;
   } catch (error) {
     if (error instanceof Exit) return error.code;
     err(`chezmoi-claude-doctor: ${(error as Error).message ?? error}`);

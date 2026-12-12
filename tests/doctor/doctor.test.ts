@@ -605,16 +605,33 @@ test("--rewake in a background session exits 0 and leaves the marker", () => {
 
 test("--rewake with issues wakes the model and records the warnings", () => {
   put(join(claude, "notes.md"));
+  put(join(ctl, "status"), ` M ${claude}/b\n`);
   link(join(home, "missing"), join(home, ".bin", "gone"));
   const r = run(["--rewake"], { cwd: src });
   expect(r.code).toBe(2);
   expect(r.out).toBe("");
   expect(r.err).toStartWith("chezmoi-claude-doctor: issues found. Run ~/.bin/chezmoi-claude-doctor");
+  expect(r.err).toContain(`\n[1/5] chezmoi status (managed-file modifications)\n M ${claude}/b\n`);
   expect(r.err).toContain(`\n[3/5] shape (unmanaged top-level *.{md|toml|yaml|yml|kdl|ini})\n  ORPHAN: ${claude}/notes.md\n`);
   expect(r.err).toEndWith(
     "[warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)\n  clean\n\n[warn 7/7] Rex skill and hook (source vs rex skill setup)\n  skip (rex missing)\n",
   );
-  expect(readFileSync(marker(), "utf8")).toBe(`~/.bin/gone points to a missing ${home}/missing; reinstall the target or run its setup command\n`);
+  expect(readFileSync(marker(), "utf8")).toBe(
+    `~/.bin/gone points to a missing ${home}/missing; reinstall the target or run its setup command\norphan: ${claude}/notes.md\n`,
+  );
+});
+
+test("--rewake with orphan files only stays silent and records them", () => {
+  put(join(claude, "notes.md"));
+  put(join(claude, "agents", "orphan.md"));
+  const r = run(["--rewake"], { cwd: src });
+  expect(r).toEqual({ code: 0, out: "", err: "" });
+  expect(readFileSync(marker(), "utf8").split("\n").filter(Boolean).sort()).toEqual([
+    "agent addition: claude-agents orphan.md - remove it, or add this item to docs/agent-additions.txt",
+    `orphan: ${claude}/agents/orphan.md`,
+    `orphan: ${claude}/notes.md`,
+  ]);
+  expect(run().code).toBe(1);
 });
 
 test("--rewake with warnings only stays silent and records them", () => {
@@ -631,7 +648,7 @@ test("--rewake on a clean machine removes the marker", () => {
 });
 
 test("--rewake runs in a source submodule and in a linked worktree", () => {
-  put(join(claude, "notes.md"));
+  put(join(ctl, "status"), ` M ${claude}/b\n`);
   expect(run(["--rewake"], { cwd: sub }).code).toBe(2);
   const tree = join(base, "tree");
   git(src, "worktree", "add", "-q", tree);
@@ -669,7 +686,7 @@ test("--rewake outside the source keeps the other warnings when no addition is l
 });
 
 test("--rewake obeys the cwd in the stdin payload", () => {
-  put(join(claude, "notes.md"));
+  put(join(ctl, "status"), ` M ${claude}/b\n`);
   const outside = join(base, "outside");
   expect(run(["--rewake"], { cwd: src, stdin: JSON.stringify({ cwd: outside }) })).toEqual({ code: 0, out: "", err: "" });
   expect(run(["--rewake"], { cwd: outside, stdin: JSON.stringify({ cwd: src }) }).code).toBe(2);
