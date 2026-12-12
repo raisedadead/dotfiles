@@ -11,7 +11,7 @@ Public chezmoi source: `~/.dotfiles`. It is the source of truth for this machine
 
 ## Rules
 
-- After a change, run the maintenance checks that [docs/MAINTENANCE.md](docs/MAINTENANCE.md) selects for it.
+- After a change, run `maint-check`: it runs the maintenance checks that [docs/MAINTENANCE.md](docs/MAINTENANCE.md) selects for the changed paths, and prints each check to run by hand.
 - When a change makes README.md or a docs/ page wrong, correct that page in the same change. Docs describe the current state; git history holds past changes.
 - Private directories, such as `dot_claude/`, are submodules of the private repository, one branch per directory. Do not change `dot_claude/` without an explicit request for that submodule.
 - The operator owns releases and infrastructure changes.

@@ -1,0 +1,192 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const RUN_IT = new Set(["S1", "S2", "T1", "T2", "M2", "G1", "G2"]);
+const ID = /^([A-Z]+)(\d+)$/;
+const RANGE = /^([A-Z]+)(\d+)\s+to\s+([A-Z]+)?(\d+)\b(.*)$/;
+const ONE = /^([A-Z]+\d+)\b(.*)$/;
+const TABLE_HEAD = "## Choose checks for your change";
+
+type Check = { run: boolean; blocks: string[]; expected: string[]; prose: string[] };
+type Row = { change: string; paths: string[]; ids: string[]; commands: string[]; hand: string[] };
+
+const exec = (argv: string[], cwd?: string) => {
+  const proc = Bun.spawnSync(argv, { cwd, stdout: "pipe", stderr: "pipe" });
+  return { code: proc.exitCode, out: proc.stdout.toString(), err: proc.stderr.toString() };
+};
+
+const finish = (code: number, lines: string[]): never => {
+  process.stdout.write(lines.join("\n") + "\n");
+  process.exit(code);
+};
+
+const args = process.argv.slice(2);
+const planOnly = args.includes("--plan");
+const base = args.find(arg => arg !== "--plan") ?? "main";
+
+const top = exec(["git", "rev-parse", "--show-toplevel"]);
+if (top.code !== 0) finish(2, [`not in a git repository: ${top.err.trim()}`]);
+const root = top.out.trim();
+const docPath = join(root, "docs/MAINTENANCE.md");
+if (!existsSync(docPath)) finish(2, [`no ${docPath}`]);
+const doc = readFileSync(docPath, "utf8");
+
+const sections = (): Record<string, Check> => {
+  const checks: Record<string, Check> = {};
+  let current: Check | undefined;
+  let fence: string[] | undefined;
+  for (const line of doc.split("\n")) {
+    if (fence) {
+      if (line.startsWith("```")) {
+        current?.blocks.push(fence.join("\n"));
+        fence = undefined;
+      } else fence.push(line);
+      continue;
+    }
+    const head = /^###\s+([A-Z]+\d+)\b/.exec(line);
+    if (head) {
+      current = { run: RUN_IT.has(head[1]), blocks: [], expected: [], prose: [] };
+      checks[head[1]] = current;
+    } else if (/^##\s/.test(line)) current = undefined;
+    else if (line.startsWith("```")) fence = [];
+    else if (current && line.startsWith("Expected: ")) current.expected.push(line.slice("Expected: ".length).trim());
+    else if (current && line.trim()) current.prose.push(line.trim());
+  }
+  return checks;
+};
+
+const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+const ticked = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(match => match[1]);
+
+const expand = (from: string, to: string, ids: string[]) => {
+  const [, prefix, low] = ID.exec(from) ?? [];
+  const [, toPrefix, high] = ID.exec(to) ?? [];
+  if (!prefix || prefix !== toPrefix) return [from, to];
+  return ids.filter(id => {
+    const [, p, n] = ID.exec(id) ?? [];
+    return p === prefix && Number(n) >= Number(low) && Number(n) <= Number(high);
+  });
+};
+
+const rows = (ids: string[]): Row[] => {
+  const lines = doc.split("\n");
+  const start = lines.indexOf(TABLE_HEAD);
+  if (start < 0) finish(2, [`no "${TABLE_HEAD}" table in ${docPath}`]);
+  const first = lines.findIndex((line, i) => i > start && line.startsWith("|"));
+  const end = lines.findIndex((line, i) => i > first && !line.startsWith("|"));
+  const body = first < 0 ? [] : lines.slice(first, end < 0 ? undefined : end);
+  const head = cells(body[0] ?? "");
+  const at = (name: string) => head.findIndex(cell => cell.toLowerCase() === name);
+  const [change, paths, checks] = [at("change"), at("paths"), at("checks")];
+  if (paths < 0 || checks < 0) finish(2, [`the table in ${docPath} needs Paths and Checks columns`]);
+  return body.slice(2).map(line => {
+    const row = cells(line);
+    const cell = row[checks] ?? "";
+    const commands = ticked(cell);
+    const parts = cell.replace(/`[^`]+`/g, "").split(/[,;]|\band\b|\bthen\b/).map(part => part.trim()).filter(Boolean);
+    const picked: string[] = [];
+    const hand: string[] = [];
+    for (const part of parts) {
+      const range = RANGE.exec(part);
+      const one = ONE.exec(part);
+      if (range) {
+        picked.push(...expand(range[1] + range[2], (range[3] ?? range[1]) + range[4], ids));
+        if (range[5].trim()) hand.push(range[5].trim());
+      } else if (one) {
+        picked.push(one[1]);
+        if (one[2].trim()) hand.push(one[2].trim());
+      } else hand.push(part);
+    }
+    return { change: row[change] ?? "", paths: ticked(row[paths] ?? ""), ids: picked, commands, hand };
+  });
+};
+
+const checks = sections();
+const table = rows(Object.keys(checks));
+const unknown = [...new Set(table.flatMap(row => row.ids).filter(id => !checks[id]))];
+if (planOnly) finish(0, [JSON.stringify({ rows: table, checks, unknown }, null, 2)]);
+
+const porcelain = (dir: string) =>
+  exec(["git", "-C", dir, "status", "--porcelain", "--untracked-files=all"])
+    .out.split("\n")
+    .filter(Boolean)
+    .map(line => line.slice(3).split(" -> ").at(-1)!.replace(/^"|"$/g, ""));
+
+const lines = (text: string) => text.split("\n").map(line => line.trim()).filter(Boolean);
+
+const changed = (): string[] => {
+  const fork = exec(["git", "-C", root, "merge-base", base, "HEAD"]);
+  if (fork.code !== 0) finish(2, [`no merge base with ${base}: ${fork.err.trim()}`]);
+  const from = fork.out.trim();
+  const paths = new Set([...lines(exec(["git", "-C", root, "diff", "--name-only", `${from}...HEAD`]).out), ...porcelain(root)]);
+  const modules = lines(exec(["git", "-C", root, "config", "--file", ".gitmodules", "--get-regexp", "path"]).out).map(line => line.split(" ")[1]);
+  const common = exec(["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"]).out.trim();
+  const gitlink = (rev: string, sub: string) => exec(["git", "-C", root, "ls-tree", rev, "--", sub]).out.split(/\s+/)[2];
+  for (const sub of modules.filter(path => paths.has(path))) {
+    const dir = join(root, sub);
+    const checkedOut = exec(["git", "-C", dir, "rev-parse", "--show-toplevel"]).out.trim() === dir;
+    const gitDir = checkedOut ? exec(["git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-dir"]).out.trim() : join(common, "modules", sub);
+    const old = gitlink(from, sub);
+    const now = checkedOut ? exec(["git", "-C", dir, "rev-parse", "HEAD"]).out.trim() : gitlink("HEAD", sub);
+    const moved = old && now ? lines(exec(["git", `--git-dir=${gitDir}`, "diff", "--name-only", `${old}..${now}`]).out) : [];
+    const inner = [...moved, ...(checkedOut ? porcelain(dir) : [])];
+    if (inner.length) paths.delete(sub);
+    for (const path of inner) paths.add(`${sub}/${path}`);
+  }
+  return [...paths].sort();
+};
+
+const paths = changed();
+if (!paths.length) finish(0, ["no changed paths"]);
+
+const out: string[] = [];
+const picked = new Map<string, Row>();
+for (const path of paths) {
+  const hits = table.filter(row => row.paths.some(glob => new Bun.Glob(glob).match(path)));
+  if (!hits.length) out.push(`no row: ${path}`);
+  for (const row of hits) picked.set(row.change, row);
+}
+
+const home = process.env.HOME ?? "";
+const localise = (block: string) => block.replaceAll("~/.dotfiles", root).replaceAll(`${home}/.dotfiles`, root);
+const indent = (text: string) => lines(text).map(line => `  ${line}`);
+let failed = false;
+
+const judge = (id: string, block: string, expected: string) => {
+  const ran = exec(["bash", "-c", localise(block)], root);
+  const text = (ran.out + ran.err).trim();
+  const pass = expected === "Exit 0." ? ran.code === 0 : expected === "An empty status." ? ran.code === 0 && !text : undefined;
+  const verdict = pass === undefined ? (ran.code === 0 ? "READ" : "FAIL") : pass ? "PASS" : "FAIL";
+  if (verdict === "FAIL") failed = true;
+  out.push(`${verdict} ${id} ${expected}`);
+  if (verdict !== "PASS") out.push(...indent(text || `exit ${ran.code}`));
+};
+
+const seen = new Set<string>();
+for (const row of picked.values()) {
+  for (const text of row.hand) if (!seen.has(text) && seen.add(text)) out.push(`BY HAND ${text}`);
+  for (const command of row.commands) {
+    if (seen.has(command) || !seen.add(command)) continue;
+    if (command === "git diff --check") {
+      const quoted = `'${base.replaceAll("'", `'\\''`)}...HEAD'`;
+      for (const run of [`git diff --check ${quoted}`, "git diff --check HEAD"]) judge(run, run, "Exit 0.");
+    } else judge(command, command, "Exit 0.");
+  }
+  for (const id of row.ids) {
+    if (seen.has(id) || !seen.add(id)) continue;
+    const check = checks[id];
+    if (!check) {
+      out.push(`BY HAND ${id} no such check in docs/MAINTENANCE.md`);
+      continue;
+    }
+    if (!check.run || !check.blocks.length) {
+      out.push(`BY HAND ${id} ${check.expected.join(" ")}`.trimEnd());
+      continue;
+    }
+    check.blocks.forEach((block, i) => judge(id, block, check.expected[i] ?? check.expected.at(-1) ?? "Exit 0."));
+    for (const text of check.prose) out.push(`BY HAND ${id} ${text}`);
+  }
+}
+
+finish(failed ? 1 : 0, out);
