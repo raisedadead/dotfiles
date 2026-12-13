@@ -1,5 +1,6 @@
 claude-marketplace claude-plugins-official
 claude-plugin-hook dossier@raisedadead-plugins ./register.ts
+claude-plugin-hook prismantis@prismantis ./register.tsx
 claude-plugin-hook whetstone@raisedadead-plugins ./register.ts
 claude-plugin-hook worktrunk@worktrunk ./register.tsx
 claude-plugin-hook worktrunk@worktrunk Interrupt
