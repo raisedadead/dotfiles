@@ -88,7 +88,11 @@ ctrl-alt-comma = 'layout accordion horizontal vertical'
 # Windows float by default (see the rules below); this is the escape hatch that
 # pulls one into the tiling tree, and back out again.
 ctrl-alt-f = 'layout floating tiling'
-ctrl-alt-shift-r = ['layout tiling', 'flatten-workspace-tree', 'layout --root h_accordion']
+ctrl-alt-shift-r = [
+  'layout tiling',
+  'flatten-workspace-tree',
+  'test %{workspace} ~= "^[25]$" && layout --root h_tiles || layout --root h_accordion',
+]
 ctrl-alt-c = [
   'layout floating',
   'exec-and-forget /opt/homebrew/bin/aeroplace center',
@@ -124,7 +128,7 @@ run = 'move-node-to-workspace 1'
 
 [[on-window-detected]]
 if = 'test %{app-bundle-id} ~= "ghostty|superlogical\.rex|dev\.zed|apple\.dt\.xcode"'
-run = 'move-node-to-workspace 2'
+run = ['move-node-to-workspace 2', 'layout --workspace 2 --root h_tiles']
 
 [[on-window-detected]]
 if = 'test %{app-bundle-id} ~= "helium|safari|chrome|brave|firefox"'
@@ -136,7 +140,7 @@ run = 'move-node-to-workspace 4'
 
 [[on-window-detected]]
 if = 'test %{app-bundle-id} ~= "notion\.id|cron\.electron|md\.obsidian|leomehlig\.today"'
-run = 'move-node-to-workspace 5'
+run = ['move-node-to-workspace 5', 'layout --workspace 5 --root h_tiles']
 
 # Everything else: float, centered, on whichever workspace is already focused.
 [[on-window-detected]]

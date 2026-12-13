@@ -148,6 +148,8 @@ Check a change with `rex config check`, [tests/rex/sandbox.sh](../tests/rex/sand
 
 AeroSpace and SketchyBar share workspace names across `aerospace.toml`, `sketchybar/lua/items/spaces.lua` and the bracket in `sketchybarrc`. Update the three together. A GUI-launched rule script needs absolute executable paths. `ctrl-alt-w` runs `aeroplace layout`, which serializes layout changes with `lockf`. Keep `outer.bottom` scalar in the TOML, because `aeroplace` reads it with a line match.
 
+Workspaces 2 and 5 tile side by side. Workspaces 1, 3 and 4 use the accordion root from `default-root-container-layout`. AeroSpace has no layout setting for one workspace, so the workspace rules and `ctrl-alt-shift-r` set the root of workspaces 2 and 5. Change the rules and the binding together.
+
 Set AeroSpace `outer.bottom` to the bar height plus its bottom inset plus the window gap: `30 + 6 + 8 = 44`. Keep `background.height` and `corner_radius` the same in `sketchybarrc`, `lua/items/front_app.lua` and `lua/items/widgets.lua`. After a height or offset change, run `sketchybar --query bar` and check the screen geometry before you change the AeroSpace bottom gap.
 
 ## Claude Code
