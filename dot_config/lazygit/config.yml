@@ -41,8 +41,7 @@ gui:
       "^chore/": "#7f849c"
       "^docs/": "#89dceb"
 git:
-  log:
-    order: default
+  log: {}
   overrideGpg: true
   diffRenderers:
     - colorArg: always
