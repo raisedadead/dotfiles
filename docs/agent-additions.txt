@@ -21,8 +21,11 @@ claude-project-mcp emdash-docs
 claude-project-mcp emdash-site
 claude-project-mcp grafana
 claude-project-mcp sentry
+codex-hooks config
+codex-hooks hooks.json
 codex-marketplace openai-bundled
 codex-marketplace openai-primary-runtime
+codex-mcp atuin
 codex-mcp computer-use
 codex-mcp node_repl
 codex-notify "/Users/mrugesh/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient", "turn-ended"

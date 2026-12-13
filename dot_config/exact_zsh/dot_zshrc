@@ -142,6 +142,9 @@ source "$ZPLUGDIR/wakatime-zsh-plugin/wakatime.plugin.zsh"
 # Tool Integrations
 #-----------------------------------------------------------
 cached_init -d "$XDG_CONFIG_HOME/atuin/config.toml" atuin atuin init zsh --disable-up-arrow
+bindkey -M emacs '^G' atuin-ai-resume  # Ctrl+G  atuin threads
+bindkey -M viins '^G' atuin-ai-resume-viins
+bindkey -M vicmd '^G' atuin-ai-resume-vicmd
 cached_init zoxide zoxide init --cmd cd --hook pwd zsh
 export DIRENV_LOG_FORMAT=""
 cached_init direnv direnv hook zsh

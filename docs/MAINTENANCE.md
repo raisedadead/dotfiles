@@ -113,7 +113,7 @@ Expected: fnm node and Homebrew come before the system copies.
 zsh -ic 'print -l $fpath'
 ```
 
-Expected: No duplicate in fpath. Ctrl+R is Atuin, Ctrl+T is the file widget, Ctrl+F is mdr.
+Expected: No duplicate in fpath. Ctrl+R is Atuin, Ctrl+T is the file widget, Ctrl+G is Atuin threads, Ctrl+F is mdr.
 
 ### T5
 

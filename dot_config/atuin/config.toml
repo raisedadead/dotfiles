@@ -1,6 +1,6 @@
 auto_sync = true
 update_check = true
-search_mode = "fuzzy"
+search_mode = "daemon-fuzzy"
 style = "auto"
 
 invert = true
@@ -13,10 +13,12 @@ max_preview_height = 15
 enter_accept = false
 show_tabs = false
 ctrl_n_shortcuts = true
+bind_up_arrow = false
+bind_ai_resume = false
 
 [daemon]
-enabled = false
-autostart = false
+enabled = true
+autostart = true
 
 [tmux]
 enabled = true
@@ -25,4 +27,13 @@ enabled = true
 columns = ["duration", { type = "directory", width = 20 }, "command"]
 
 [ai]
+enabled = true
+
+[threads]
+enabled = true
+
+[pty_proxy]
+enabled = true
+
+[output]
 enabled = true

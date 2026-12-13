@@ -83,7 +83,7 @@ Keep the Ghostty shell-integration feature `path` enabled. Mouse drag selects in
 
 - `~/.zshenv` sets `ZDOTDIR` and sources `.config/zsh/.zshenv`. `.zprofile` reapplies PATH after macOS `path_helper`.
 - [path.zsh](../dot_config/exact_zsh/path.zsh) prepends in order, so the last prepend wins. [dot_bashrc](../dot_bashrc) carries the fnm prepend too. Keep the two in sync. A GUI process reads no shell startup file and needs its own PATH.
-- Keep the `.zshrc` order. fzf-tab loads after compinit and before highlighting and autosuggestions. Atuin loads after fzf and owns Ctrl+R.
+- Keep the `.zshrc` order. fzf-tab loads after compinit and before highlighting and autosuggestions. Atuin loads after fzf and owns Ctrl+R. `bind_ai_resume = false` keeps Ctrl+T for fzf, and `.zshrc` binds Atuin threads to Ctrl+G.
 - `plugins.lock` records the repository and commit of each plugin. A missing plugin clones at that commit. `zsh-plugin-update` records new pins. Capture the lock after it.
 - `rebuild-completions` handles a provider content change. `update-completions` regenerates the gh, op, wrangler and cf providers. Run it after you upgrade those tools.
 - chezmoi keeps its packaged `_chezmoi` completion with `completion.custom = false`.
