@@ -2,4 +2,6 @@
 -- chezmoiexternal download, so an entry added there is lost on refresh.
 return {
 	["Electron"] = ":code:",
+	["Rex"] = ":terminal:",
+	["Structured"] = ":calendar:",
 }
