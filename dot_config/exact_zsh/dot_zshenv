@@ -42,4 +42,4 @@ export GIT_EDITOR="$HOME/.bin/git-editor"
 
 
 # Vite+ bin (https://viteplus.dev)
-. "/Users/mrugesh/.config/vite-plus/env"
+. "$HOME/.config/vite-plus/env"
