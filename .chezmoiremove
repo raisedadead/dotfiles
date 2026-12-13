@@ -1,13 +1,4 @@
 .claude/skills/cmd-git-rules
-.config/tuios
-.config/nvim/lua/plugins/tuios-nvim-navigator.lua
-.config/nvim/README.md
-.config/nvim/lazyvim.json
-.config/nvim/lazy-lock.json
-.config/nvim/lua/config/lazy.lua
-.config/nvim/lua/plugins/chezmoi.lua
-.config/nvim/lua/plugins/colorscheme.lua
-.config/nvim/lua/plugins/smart-splits.lua
 .claude/skills/cmd-monitor-pane
 .claude/skills/cmd-kernel-audit
 .claude/skills/cmd-scratchpad-audit
@@ -20,9 +11,6 @@
 .claude/skills/cmd-agents-md
 .claude/skills/cmd-add-skill
 .claude/skills/cmd-refresh-plugins/scripts/refresh_plugins.sh
-.config/tmux/scripts/switcher.sh
-.config/tmux/scripts/cycle-session.sh
-.config/tmux/scripts/session-menu.sh
 .claude/agents/notebook.md
 .claude/rules/90-plugins.md
 .claude/workflows/lens-review.js
@@ -41,12 +29,5 @@
 .claude/agents/reviewer.md
 .claude/agents/security-reviewer.md
 .claude/statusline
-.config/rex/drawer.lua
-.config/rex/popups.lua
-.config/rex/bin/rex-fzf
-.config/rex/bin/rex-pick-workspace
-.config/rex/bin/rex-reader
-.config/rex/bin/rex-urls
 .config/rex/handoff.lua
 .config/rex/bin/rex-handoff
-.config/rex/bin/rex-agent-record
