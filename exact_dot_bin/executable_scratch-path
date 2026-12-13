@@ -28,4 +28,9 @@ const mainCheckout = (): string => {
 };
 
 const root = mainCheckout();
-console.log(git(root, "check-ignore", "-q", ".scratchpad/").code === 0 ? `${root}/.scratchpad` : fallback);
+const PLACEHOLDERS = new Set([".scratchpad/.gitkeep", ".scratchpad/README.md"]);
+const byRule = git(root, "check-ignore", "-q", "--no-index", ".scratchpad/").code === 0;
+const tracked = git(root, "ls-files", "--", ".scratchpad/");
+const onlyPlaceholders = tracked.code === 0 && tracked.out.split("\n").every(path => !path || PLACEHOLDERS.has(path));
+const ignored = byRule && onlyPlaceholders;
+console.log(ignored ? `${root}/.scratchpad` : fallback);

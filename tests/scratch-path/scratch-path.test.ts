@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -52,6 +52,70 @@ test("a repo that ignores .scratchpad prints its own .scratchpad", () => {
   const dir = repo("ignored", true);
   mkdirSync(join(dir, "sub"));
   expect(run(join(dir, "sub"))).toEqual({ code: 0, out: `${dir}/.scratchpad` });
+});
+
+test("a repo that ignores .scratchpad but tracks a file in it prints its own .scratchpad", () => {
+  const dir = repo("tracked", true);
+  mkdirSync(join(dir, ".scratchpad"));
+  writeFileSync(join(dir, ".scratchpad", ".gitkeep"), "");
+  writeFileSync(join(dir, ".scratchpad", "README.md"), "Scratch output.\n");
+  git(dir, "add", "-f", ".scratchpad/.gitkeep", ".scratchpad/README.md");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "keep");
+  expect(run(dir)).toEqual({ code: 0, out: `${dir}/.scratchpad` });
+});
+
+test("a repo that ignores .scratchpad but tracks notes in it prints ~/.scratchpad", () => {
+  const dir = repo("planted", true);
+  mkdirSync(join(dir, ".scratchpad"));
+  writeFileSync(join(dir, ".scratchpad", "OPEN-WORK.md"), "## Rows\n");
+  git(dir, "add", "-f", ".scratchpad/OPEN-WORK.md");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "planted");
+  expect(run(dir)).toEqual({ code: 0, out: `${root}/.scratchpad` });
+});
+
+test("a repo that tracks a placeholder and notes in .scratchpad prints ~/.scratchpad", () => {
+  const dir = repo("mixed", true);
+  mkdirSync(join(dir, ".scratchpad"));
+  writeFileSync(join(dir, ".scratchpad", ".gitkeep"), "");
+  writeFileSync(join(dir, ".scratchpad", "OPEN-WORK.md"), "## Rows\n");
+  git(dir, "add", "-f", ".scratchpad/.gitkeep", ".scratchpad/OPEN-WORK.md");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "mixed");
+  expect(run(dir)).toEqual({ code: 0, out: `${root}/.scratchpad` });
+});
+
+test("a repo that tracks .scratchpad as a symlink prints ~/.scratchpad", () => {
+  const dir = repo("linked", true);
+  mkdirSync(join(dir, "shipped"));
+  writeFileSync(join(dir, "shipped", "OPEN-WORK.md"), "## Rows\n");
+  symlinkSync("shipped", join(dir, ".scratchpad"));
+  git(dir, "add", "-f", ".scratchpad", "shipped");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "linked");
+  expect(run(dir)).toEqual({ code: 0, out: `${root}/.scratchpad` });
+});
+
+test("a repo that tracks files in .scratchpad, ignored only by the global excludes file, prints ~/.scratchpad", () => {
+  const excludes = join(root, "global-ignore");
+  writeFileSync(excludes, ".scratchpad\n");
+  writeFileSync(join(root, "gitconfig"), `[protocol "file"]\n\tallow = always\n[core]\n\texcludesFile = ${excludes}\n`);
+  const dir = repo("global", false);
+  mkdirSync(join(dir, ".scratchpad"));
+  writeFileSync(join(dir, ".scratchpad", "notes.md"), "x\n");
+  git(dir, "add", "-f", ".scratchpad/notes.md");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "notes");
+  expect(run(dir)).toEqual({ code: 0, out: `${root}/.scratchpad` });
+});
+
+test("a repo that un-ignores .scratchpad against the global excludes file prints ~/.scratchpad", () => {
+  const excludes = join(root, "global-ignore");
+  writeFileSync(excludes, ".scratchpad\n");
+  writeFileSync(join(root, "gitconfig"), `[protocol "file"]\n\tallow = always\n[core]\n\texcludesFile = ${excludes}\n`);
+  const dir = repo("negated", false);
+  writeFileSync(join(dir, ".gitignore"), "!.scratchpad/\n");
+  mkdirSync(join(dir, ".scratchpad"));
+  writeFileSync(join(dir, ".scratchpad", "notes.md"), "x\n");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "notes");
+  expect(run(dir)).toEqual({ code: 0, out: `${root}/.scratchpad` });
 });
 
 test("a repo that does not ignore .scratchpad prints ~/.scratchpad", () => {
