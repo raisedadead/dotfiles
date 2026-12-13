@@ -1,4 +1,5 @@
 **/*.original.md
+.ruff_cache/
 
 # Override global gitignore for chezmoi source
 !CLAUDE.md
