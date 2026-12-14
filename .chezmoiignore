@@ -54,7 +54,6 @@ Library
 .config/gh/hosts.yml
 .config/rclone/rclone.conf
 .ssh
-.terraform.d
 .wakatime.cfg
 {{- end }}
 {{- if not (stat (joinPath .chezmoi.sourceDir "dot_claude/CLAUDE.md")) }}
