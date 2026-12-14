@@ -52,7 +52,6 @@ Library
 {{- if and (ne .chezmoi.os "darwin") (not (stat (joinPath .chezmoi.homeDir ".config/chezmoi/age-identity.txt"))) }}
 .config/1Password/ssh/agent.toml
 .config/gh/hosts.yml
-.config/linode-cli
 .config/rclone/rclone.conf
 .ssh
 .terraform.d

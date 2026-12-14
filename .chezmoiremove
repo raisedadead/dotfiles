@@ -31,3 +31,4 @@
 .claude/statusline
 .config/rex/handoff.lua
 .config/rex/bin/rex-handoff
+.config/linode-cli
