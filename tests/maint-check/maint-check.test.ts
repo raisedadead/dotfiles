@@ -143,6 +143,15 @@ test("from a linked worktree, ~/.dotfiles in a command is that worktree", () => 
   expect(out).toContain(`READ S2 The root of the checkout.\n  ${tree}\n`);
 });
 
+test("from a sibling worktree named ~/.dotfiles.<branch>, ~/.dotfiles is replaced once", () => {
+  const tree = join(root, ".dotfiles.lane");
+  git(repo, "worktree", "add", "-q", "-b", "lane", tree, "work");
+  put(tree, "deploy/b");
+  const { code, out } = run([], tree);
+  expect(code).toBe(0);
+  expect(out).toContain(`READ S2 The root of the checkout.\n  ${tree}\n`);
+});
+
 test("a base argument picks the base", () => {
   put(repo, "deploy/a");
   commit(repo, "deploy");

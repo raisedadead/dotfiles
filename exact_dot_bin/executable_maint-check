@@ -149,7 +149,7 @@ for (const path of paths) {
 }
 
 const home = process.env.HOME ?? "";
-const localise = (block: string) => block.replaceAll("~/.dotfiles", root).replaceAll(`${home}/.dotfiles`, root);
+const localise = (block: string) => block.replaceAll(`${home}/.dotfiles`, "~/.dotfiles").replaceAll("~/.dotfiles", root);
 const indent = (text: string) => lines(text).map(line => `  ${line}`);
 let failed = false;
 
