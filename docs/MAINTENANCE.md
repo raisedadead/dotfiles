@@ -56,14 +56,32 @@ Expected: Exit 0.
 
 ### O1: Oh My Pi preferences
 
-On macOS with the private `dot_omp` submodule initialized:
+Run after an Oh My Pi upgrade or a managed preference change. On macOS, run from the dotfiles source with the private `dot_omp` submodule initialized:
 
 ```sh
-chezmoi status ~/.omp/agent/config.yml
+command -v omp
+omp --version
 omp config path
+chezmoi status ~/.omp/agent/config.yml
 ```
 
-Expected: No target drift. OMP's default profile settings directory is `~/.omp/agent`. When changing the merge template, preview a fresh and an existing target in a disposable destination: the fresh config contains only managed keys, and the existing config retains unrelated keys, including siblings of managed keys.
+Expected: `omp` resolves to the Homebrew install. The default profile settings directory is `~/.omp/agent`. There is no target drift after the intended source is applied. Do not print the live config to diagnose drift.
+
+Compare the managed keys with the installed version's settings:
+
+```sh
+managed=$(yq -o=json '.' dot_omp/private_agent/.config.managed.yml) &&
+  omp config list --json | jq -er --argjson managed "$managed" '
+    . as $schema
+    | [$managed | paths(type != "object") | select(all(.[]; type == "string"))
+       | join(".") as $key | select($schema | has($key) | not) | $key]
+    | if length == 0 then "OK: managed OMP keys" else error(join(", ")) end
+  '
+```
+
+Expected: `OK: managed OMP keys`. On failure, the command prints only the unsupported key names. When changing managed settings or the merge template, preview a fresh and an existing target in a disposable destination. The fresh config contains only managed keys. The existing config retains unrelated keys, including siblings of managed keys.
+
+Start `omp --no-session` in a trusted folder. Check the default model, prompt, and terminal scrollback. Oh My Pi uses Alt+L to redraw when the terminal passes it through. Rex uses Alt+L to move pane focus; that binding is not an Oh My Pi failure. When changing the model or its sign-in, send one short prompt with no private context to check the provider response. Check plugins and MCP only when their configuration changes.
 
 ### X1: Linux sandbox
 
