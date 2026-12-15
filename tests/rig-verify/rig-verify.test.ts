@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -13,6 +13,11 @@ const STUB = (name: string) => `#!/bin/sh
 step="${name} $*"
 echo "$PWD | $step" >> "$STUB/calls"
 key=$(echo "$step" | tr ' /' '__')
+if [ "$step" = "bun build.ts" ] && [ -d tests ]; then mkdir -p dist && cp -R tests dist/; fi
+if [ "$1 $2" = "plugin test" ] && [ "$3" != "dist" ]; then
+  ls "$3/tests" | grep '\\.test\\.ts$' | tr '\\n' ' ' > "$STUB/selected"
+  key=claude_plugin_test_copy
+fi
 if [ -f "$STUB/out.$key" ]; then cat "$STUB/out.$key"; fi
 if [ -f "$STUB/fail.$key" ]; then cat "$STUB/fail.$key" >&2; exit 1; fi
 if [ "$step" = "bun record-shfmt.ts" ]; then touch "$STUB/recorded"; fi
@@ -26,7 +31,7 @@ const key = (step: string) => step.replace(/[ /]/g, "_");
 const run = (args: string[] = [mod]) => {
   const proc = Bun.spawnSync([process.execPath, RIG_VERIFY, ...args], {
     cwd: root,
-    env: { PATH: `${stub}/bin:${process.env.PATH ?? ""}`, HOME: root, STUB: stub },
+    env: { PATH: `${stub}/bin:${process.env.PATH ?? ""}`, HOME: root, STUB: stub, TMPDIR: join(root, "tmp") },
   });
   return { code: proc.exitCode, lines: proc.stdout.toString().trim().split("\n") };
 };
@@ -45,6 +50,7 @@ beforeEach(() => {
   mod = join(root, "mod");
   stub = join(root, "stub");
   mkdirSync(mod);
+  mkdirSync(join(root, "tmp"));
   mkdirSync(join(stub, "bin"), { recursive: true });
   for (const name of ["bun", "claude", "git"]) {
     writeFileSync(join(stub, "bin", name), STUB(name));
@@ -86,6 +92,142 @@ test("a failed test step names the fail count, not the summary line", () => {
   const { code, lines } = run();
   expect(code).toBe(1);
   expect(lines[0]).toBe("FAIL claude plugin test dist: 1 fail");
+});
+
+test("a failed test step prints each failing test with its error lines", () => {
+  const out = [
+    "Testing the mod in /m/dist",
+    "",
+    "tests/a.test.ts:",
+    "(pass) a works [1.00ms]",
+    "(fail) a guard denies rm [12.00ms]",
+    "  AssertionError: expect(received).toEqual()",
+    "  ",
+    "  Expected: [\"rm\"]",
+    "  Received: []",
+    "(pass) a reads [1.00ms]",
+    "",
+    "tests/boom.test.ts:",
+    "(fail) the file did not load",
+    "  top level boom",
+    "",
+    "tests/c.test.ts:",
+    "(fail) c times out [5001.00ms]",
+    ...Array.from({ length: 12 }, (_, n) => `  line ${n + 1}`),
+    "",
+    " 2 pass",
+    " 3 fail",
+    "Ran 5 tests across 3 files. [5.10s]",
+  ].join("\n");
+
+  put(`out.${key("claude plugin test dist")}`, `${out}\n`);
+  put(`fail.${key("claude plugin test dist")}`, "");
+  const { code, lines } = run();
+  expect(code).toBe(1);
+  expect(lines[0]).toBe("FAIL claude plugin test dist: 3 fail");
+  expect(lines.slice(3)).toEqual([
+    "(fail) a guard denies rm [12.00ms]",
+    "  AssertionError: expect(received).toEqual()",
+    "  Expected: [\"rm\"]",
+    "  Received: []",
+    "(fail) the file did not load",
+    "  top level boom",
+    "(fail) c times out [5001.00ms]",
+    ...Array.from({ length: 8 }, (_, n) => `  line ${n + 1}`),
+    "  … 4 more lines",
+  ]);
+});
+
+test("a failed test step prints at most 10 failing tests, then a count of the rest", () => {
+  const out = Array.from({ length: 12 }, (_, n) => `(fail) test ${n + 1}\n  error ${n + 1}`).join("\n");
+  put(`out.${key("claude plugin test dist")}`, `${out}\n 12 fail\nRan 12 tests across 1 file.\n`);
+  put(`fail.${key("claude plugin test dist")}`, "");
+  const { lines } = run();
+  const shown = lines.filter(line => line.startsWith("(fail) "));
+  expect(shown).toHaveLength(10);
+  expect(lines.at(-1)).toBe("… 2 more failing tests");
+});
+
+const BASE = "git merge-base HEAD origin/dot_claude";
+const DIFF = "git diff --name-only --relative base1";
+const OTHERS = "git ls-files --others --exclude-standard";
+const COPY_OUT = "(pass) a [1.00ms]\n\n 3 pass\n 0 fail\nRan 3 tests across 2 files. [1.20s]\n";
+
+const changed = (diff: string, tests = ["ci.test.ts", "ci.more.test.ts", "band.test.ts", "kit.ts"]) => {
+  mkdirSync(join(mod, "tests"), { recursive: true });
+
+  for (const file of tests) writeFileSync(join(mod, "tests", file), "");
+  put(`out.${key(BASE)}`, "base1\n");
+  put(`out.${key(DIFF)}`, diff);
+  put("out.claude_plugin_test_copy", COPY_OUT);
+};
+
+const selected = () => readFileSync(join(stub, "selected"), "utf8").trim().split(" ").sort();
+
+const FULL = [...CHAIN];
+
+test("with --changed, a changed source runs only its test files", () => {
+  changed("src/ci.ts\n");
+  const { code, lines } = run([mod, "--changed"]);
+  expect(code).toBe(0);
+  expect(lines[0]).toBe("PARTIAL: Ran 3 tests across 2 files. [1.20s]; run rig-verify without --changed before review");
+  expect(selected()).toEqual(["ci.more.test.ts", "ci.test.ts"]);
+  expect(steps().filter(step => !step.startsWith("git "))).toEqual(["bun build.ts", expect.stringMatching(/^claude plugin test \//), "claude plugin validate dist", "bun check-launcher.ts"]);
+  expect(readdirSync(join(root, "tmp"))).toEqual([]);
+});
+
+test("with --changed, the rebuilt bundle does not force the full suite", () => {
+  changed("src/ci.ts\nhooks/register.js\n");
+  const { lines } = run([mod, "--changed"]);
+  expect(lines[0]).toStartWith("PARTIAL: ");
+  expect(selected()).toEqual(["ci.more.test.ts", "ci.test.ts"]);
+});
+
+test("with --changed, a changed test file runs itself, and an untracked one too", () => {
+  changed("tests/band.test.ts\n");
+  put(`out.${key(OTHERS)}`, "tests/ci.more.test.ts\n");
+  run([mod, "--changed"]);
+  expect(selected()).toEqual(["band.test.ts", "ci.more.test.ts"]);
+});
+
+test("with --changed, a change with no mapped test file runs the full suite", () => {
+  changed("src/paths.ts\n");
+  const { code, lines } = run([mod, "--changed"]);
+  expect(code).toBe(0);
+  expect(lines[0]).toStartWith("OK: ");
+  expect(lines.at(-1)).toBe("changed: src/paths.ts has no test file; ran the full suite");
+  expect(steps().filter(step => !step.startsWith("git "))).toEqual(FULL);
+});
+
+test("with --changed, a changed file that is not a source or test file runs the full suite", () => {
+  changed("tests/kit.ts\n");
+  const { lines } = run([mod, "--changed"]);
+  expect(lines.at(-1)).toBe("changed: tests/kit.ts is not a src or test file; ran the full suite");
+});
+
+test("with --changed, no base, no changed file or only deleted test files run the full suite", () => {
+  changed("");
+  put(`out.${key(BASE)}`, "");
+  expect(run([mod, "--changed"]).lines.at(-1)).toBe("changed: no base to diff against; ran the full suite");
+  put(`out.${key(BASE)}`, "base1\n");
+  expect(run([mod, "--changed"]).lines.at(-1)).toBe("changed: no changed file; ran the full suite");
+  put(`out.${key(DIFF)}`, "tests/gone.test.ts\n");
+  expect(run([mod, "--changed"]).lines.at(-1)).toBe("changed: no test file left to run; ran the full suite");
+});
+
+test("with --changed and --shfmt, the full chain runs", () => {
+  changed("src/ci.ts\n");
+  const { lines } = run([mod, "--changed", "--shfmt"]);
+  expect(lines.at(-1)).toBe("changed: --shfmt can change any test; ran the full suite");
+  expect(steps()).toEqual(["bun record-shfmt.ts", "git status --porcelain -- tests/shfmt-corpus-trees*", ...CHAIN]);
+});
+
+test("with --changed and no mod dir, the default rig mod is used", () => {
+  const rig = join(root, ".dotfiles/dot_claude/mods/rig");
+  mkdirSync(rig, { recursive: true });
+  const { code } = run(["--changed"]);
+  expect(code).toBe(0);
+  expect(readFileSync(join(stub, "calls"), "utf8")).toStartWith(`${rig} | `);
 });
 
 test("a missing mod dir exits 1", () => {

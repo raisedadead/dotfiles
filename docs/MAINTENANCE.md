@@ -252,7 +252,9 @@ rig-verify ~/.dotfiles/dot_claude/mods/rig
 
 `rig-verify` runs `bun build.ts`, `claude plugin test dist`, `claude plugin validate dist` and `bun check-launcher.ts` in the mod folder. It stops at the first failure. For a worktree of `dot_claude`, give the `mods/rig` folder of the worktree. After a change to the parity corpus, the rig shell reader or `shfmt`, add `--shfmt`: it first runs `bun record-shfmt.ts`, which builds the mod and records the `shfmt` trees, then runs the chain.
 
-Expected: Exit 0. The first line is `OK:` with the test count. Each step prints `ok <step>`. A failed step prints `FAIL <step>:` with its last useful line, and the script exits 1. With `--shfmt`, a last line `TREES: <paths> to commit` names the new trees; commit them because the suite passed.
+While you edit, run `rig-verify --changed` with the mod folder. It runs only the test files of the files that changed since `origin/dot_claude`: `tests/<stem>.test.ts` and `tests/<stem>.*.test.ts` for a changed `src/<stem>.ts` or `src/<stem>/`, and a changed test file itself. The rebuilt `hooks/register.js` does not count. Any other change, a source file with no test file, no changed file, no base or `--shfmt` runs the full chain, and a last line `changed: <reason>; ran the full suite` says why. The selection goes by file name only, so a test file named after another subject does not run: `tab.test.ts` for `src/work.ts`, or `agentrow.test.ts` for `src/statusline.ts`. Run the full chain, without `--changed`, once before review.
+
+Expected: Exit 0. The first line is `OK:` with the test count, or `PARTIAL:` with the count of a `--changed` run. Each step prints `ok <step>`. A failed step prints `FAIL <step>:` with its last useful line, and the script exits 1. A failed test step then prints each failing test, at most 10, with up to 8 of its error lines. With `--shfmt`, a last line `TREES: <paths> to commit` names the new trees; commit them because the suite passed.
 
 ### M6
 

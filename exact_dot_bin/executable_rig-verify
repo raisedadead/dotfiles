@@ -1,5 +1,6 @@
 #!/usr/bin/env -S bun --no-env-file --config=/dev/null
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const CHAIN = [
@@ -10,13 +11,45 @@ const CHAIN = [
 ];
 const TREES = "tests/shfmt-corpus-trees*";
 const TELLING = /\b[1-9]\d* fail\b|error|\(fail\)|✘|✗/i;
+const FAILED_TEST = /^\(fail\) /;
+const BLOCK_END = /^\((pass|fail)\) |^tests\/.*:$|^\s*\d+ (pass|fail)$|^Ran \d+ tests/;
+const MAX_TESTS = 10;
+const MAX_LINES = 8;
+const BASE_REF = "origin/dot_claude";
+const BUNDLE = "hooks/register.js";
+const TEST_FILE = /^tests\/([^/]+\.test\.ts)$/;
+const SOURCE = /^src\/([^/.]+)(?:\.ts$|\/)/;
+
+const failures = (text: string): string[] => {
+  const blocks: string[][] = [];
+  let block: string[] | undefined;
+
+  for (const line of text.split("\n")) {
+    if (FAILED_TEST.test(line)) {
+      block = [line];
+      blocks.push(block);
+    } else if (BLOCK_END.test(line)) block = undefined;
+    else if (block && line.trim()) block.push(line);
+  }
+
+  const shown = blocks.slice(0, MAX_TESTS).flatMap(([name = "", ...rest]) => [
+    name,
+    ...rest.slice(0, MAX_LINES),
+    ...(rest.length > MAX_LINES ? [`  … ${rest.length - MAX_LINES} more lines`] : []),
+  ]);
+
+  return blocks.length > MAX_TESTS ? [...shown, `… ${blocks.length - MAX_TESTS} more failing tests`] : shown;
+};
 
 const args = process.argv.slice(2);
 const shfmt = args.includes("--shfmt");
-const mod = resolve(args.find(arg => arg !== "--shfmt") ?? join(process.env.HOME ?? "", ".dotfiles/dot_claude/mods/rig"));
+const partial = args.includes("--changed");
+const mod = resolve(args.find(arg => !arg.startsWith("--")) ?? join(process.env.HOME ?? "", ".dotfiles/dot_claude/mods/rig"));
 
 const steps: string[] = [];
+let scratch = "";
 const finish = (code: number, result: string, tail: string[] = []): never => {
+  if (scratch) rmSync(scratch, { recursive: true, force: true });
   process.stdout.write([result, ...steps, ...tail].join("\n") + "\n");
   process.exit(code);
 };
@@ -35,24 +68,81 @@ const step = (argv: string[]): string => {
   if (done.code !== 0) {
     const line = `FAIL ${name}: ${lines.findLast(text => TELLING.test(text)) ?? lines.at(-1) ?? `exit ${done.code}`}`;
     steps.push(line);
-    finish(1, line);
+    finish(1, line, argv[2] === "test" ? failures(`${done.out}\n${done.err}`) : []);
   }
   steps.push(`ok ${name}`);
   return done.out;
 };
 
-let changed: string[] = [];
-if (shfmt) {
+const countOf = (out: string): string => out.split("\n").find(line => /^Ran \d+ tests/.test(line.trim()))?.trim() ?? "";
+
+const listed = (argv: string[]): string[] => exec(argv).out.split("\n").map(line => line.trim()).filter(Boolean);
+
+type Selection = { tests: string[] } | { reason: string };
+
+const select = (): Selection => {
+  if (shfmt) return { reason: "--shfmt can change any test" };
+
+  const base = listed(["git", "merge-base", "HEAD", BASE_REF])[0];
+
+  if (!base) return { reason: "no base to diff against" };
+
+  const paths = [...listed(["git", "diff", "--name-only", "--relative", base]), ...listed(["git", "ls-files", "--others", "--exclude-standard"])].filter(path => path !== BUNDLE);
+
+  if (!paths.length) return { reason: "no changed file" };
+
+  const present = existsSync(join(mod, "tests")) ? readdirSync(join(mod, "tests")) : [];
+  const tests = new Set<string>();
+
+  for (const path of paths) {
+    const test = TEST_FILE.exec(path)?.[1];
+    const stem = SOURCE.exec(path)?.[1];
+
+    if (test) {
+      if (present.includes(test)) tests.add(test);
+    } else if (stem) {
+      const own = present.filter(file => file === `${stem}.test.ts` || (file.startsWith(`${stem}.`) && file.endsWith(".test.ts")));
+
+      if (!own.length) return { reason: `${path} has no test file` };
+
+      for (const file of own) tests.add(file);
+    } else return { reason: `${path} is not a src or test file` };
+  }
+
+  return tests.size ? { tests: [...tests] } : { reason: "no test file left to run" };
+};
+
+const trees = (): string[] => {
   step(["bun", "record-shfmt.ts"]);
   const status = exec(["git", "status", "--porcelain", "--", TREES]);
   if (status.code !== 0) finish(1, `FAIL git status: ${status.err.trim().split("\n").at(-1)}`);
-  changed = status.out.split("\n").filter(Boolean).map(line => line.slice(3));
-}
+  return status.out.split("\n").filter(Boolean).map(line => line.slice(3));
+};
+
+const runPartial = (tests: string[]): never => {
+  step(["bun", "build.ts"]);
+  scratch = mkdtempSync(join(tmpdir(), "rig-verify-"));
+  cpSync(join(mod, "dist"), scratch, { recursive: true });
+  for (const file of readdirSync(join(scratch, "tests"))) if (file.endsWith(".test.ts") && !tests.includes(file)) rmSync(join(scratch, "tests", file));
+  const count = countOf(step(["claude", "plugin", "test", scratch]));
+  step(["claude", "plugin", "validate", "dist"]);
+  step(["bun", "check-launcher.ts"]);
+  return finish(0, `PARTIAL: ${count || "no test count line"}; run rig-verify without --changed before review`);
+};
+
+const selection = partial ? select() : undefined;
+
+if (selection && "tests" in selection) runPartial(selection.tests);
+
+const recorded = shfmt ? trees() : [];
 
 let count = "";
 for (const argv of CHAIN) {
   const out = step(argv);
-  if (argv[1] === "plugin" && argv[2] === "test") count = out.split("\n").find(line => /^Ran \d+ tests/.test(line.trim()))?.trim() ?? "";
+  if (argv[1] === "plugin" && argv[2] === "test") count = countOf(out);
 }
 
-finish(0, `OK: ${count || "no test count line"}`, changed.length ? [`TREES: ${changed.join(" ")} to commit`] : []);
+finish(0, `OK: ${count || "no test count line"}`, [
+  ...(recorded.length ? [`TREES: ${recorded.join(" ")} to commit`] : []),
+  ...(selection && "reason" in selection ? [`changed: ${selection.reason}; ran the full suite`] : []),
+]);
