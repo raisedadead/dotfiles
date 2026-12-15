@@ -34,7 +34,7 @@ consent_given = false
 consent_date = "2026-04-18T14:43:37.155021+00:00"
 
 [hooks]
-exclude_commands = ["git"]
+exclude_commands = ["git", "rg", "grep"]
 
 [limits]
 grep_max_results = 200

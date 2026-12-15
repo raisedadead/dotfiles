@@ -162,7 +162,7 @@ Claude Code is the only agent rig. It owns its kernel and its runtime. The opera
 | [mods/rig](../dot_claude/mods/rig/), [RIG.md](../dot_claude/RIG.md)                 | Rig mod: hooks, gates, guard, write approval, checks, open items, statusline |
 | [dot_claude/CLAUDE.md](../dot_claude/CLAUDE.md), [rules](../dot_claude/rules/)      | Kernel and path-scoped instructions                                          |
 | [skills](../dot_claude/skills/)                                                     | Reusable work; the helper agents ship in the whetstone plugin                |
-| [rtk config.toml](../Library/private_Application%20Support/private_rtk/config.toml) | RTK filters and hook exclusions; `git` is excluded                           |
+| [rtk config.toml](../Library/private_Application%20Support/private_rtk/config.toml) | RTK filters and hook exclusions; `git`, `rg` and `grep` are excluded         |
 
 Probe the source and the runtime for model names, plugin revisions, tool inventories and rule thresholds. A configured key shows intent. The handler and its probe show behavior.
 
@@ -212,7 +212,7 @@ A job goes back to the main checkout as a branch. A pull-request branch is pushe
 
 `dot_config/worktrunk/private_config.toml` sets `[merge] remove = false` and excludes `.scratchpad/` from `wt step copy-ignored`. The guard asks before a worktree removal through `wt` or `git` (`mods/rig/src/mutations.ts`). The `worktree_remove` tool asks only when `force` or `force_delete` would drop uncommitted files or unmerged commits.
 
-`~/.claude/hooks/rtk-rewrite` is the only RTK command writer. It runs `rtk hook claude`. In the permission mode `auto` it writes nothing, because auto mode can deny a call that a hook rewrote. Keep argv in `rtk bypass`. `git` is excluded from the rewrite, because the worktree check refuses a rewritten git command (rtk-ai/rtk#3864).
+`~/.claude/hooks/rtk-rewrite` is the only RTK command writer. It runs `rtk hook claude`. In the permission mode `auto` it writes nothing, because auto mode can deny a call that a hook rewrote. Keep argv in `rtk bypass`. `git`, `rg` and `grep` are excluded from the rewrite; `git` because the worktree check refuses a rewritten git command (rtk-ai/rtk#3864).
 
 After `EnterWorktree`, the same check refuses a typed `!` command `git -C ~/<path>` (anthropics/claude-code#88550). Use an absolute path or `"$HOME/<path>"`. When Remote Control is connected, start the session with `--debug-file <path>` to read the refusal reason.
 
