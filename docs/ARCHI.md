@@ -222,7 +222,7 @@ After `EnterWorktree`, the same check refuses a typed `!` command `git -C ~/<pat
 - A plugin hook runs outside the rig mod. Disable the plugin in `enabledPlugins` to stop it. Read the manifest and the hook registrations before you enable a plugin.
 - The dossier plugin adds its triage note to the context at session start. The rig adds no hidden context to a prompt: its notice queue has a cap of 1,000 characters and nothing fills it.
 - The worktrunk plugin `PermissionRequest` hook approves `EnterWorktree` outside the rig guard. This is an accepted gap.
-- `settings.json.mcpServers` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state. Probe drift with `chezmoi-claude-doctor` check 4. Do not use `chezmoi diff ~/.claude.json`. Probe connectivity with `claude mcp list`.
+- `settings.json.mcpServers` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state. When the key already matches, it returns the file byte for byte, so a rewrite by Claude Code does not show as drift in `chezmoi status`. Probe drift with `chezmoi-claude-doctor` check 4. Do not use `chezmoi diff ~/.claude.json`. Probe connectivity with `claude mcp list`.
 - Cavemem is removed. Its data stays in `~/.cavemem` until the operator chooses a replacement.
 
 ### Rig metrics

@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-input=$(cat)
+input=$(
+	cat
+	printf .
+)
+input=${input%.}
 settings="${CHEZMOI_SOURCE_DIR:-}/dot_claude/.settings.managed.json"
 [[ -r "$settings" ]] || settings="${HOME}/.claude/settings.json"
 
@@ -19,6 +23,10 @@ if [[ ! $input =~ [^[:space:]] ]]; then
 	seeded=$(jq -n --argjson s "$servers" '{mcpServers: $s}')
 	printf '%s' "$seeded"
 	exit 0
+fi
+
+if printf '%s' "$input" | jq -e -s --argjson s "$servers" 'length == 1 and .[0].mcpServers == $s' >/dev/null 2>&1; then
+	passthrough
 fi
 
 if merged=$(printf '%s' "$input" | jq --argjson s "$servers" '.mcpServers = $s' 2>/dev/null); then
