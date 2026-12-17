@@ -177,7 +177,7 @@ Probe the source and the runtime for model names, plugin revisions, tool invento
 
 ### Skills
 
-A first-party skill is a folder in `dot_claude/skills/<name>/`. A plugin skill comes with its plugin. There are no third-party skills.
+A first-party skill is a folder in `dot_claude/skills/<name>/`. A plugin skill comes with its plugin. The one third-party skill outside a plugin is the vendor skill `rex` ([SKILLS.md](SKILLS.md)).
 
 First-party skills have two prefixes. `cmd-` means the operator usually starts the skill. `rig-` means the model loads the skill on its own. [SKILLS.md](SKILLS.md) lists them and holds the order in which skills compose.
 
