@@ -22,6 +22,7 @@ claude-project-mcp emdash-docs
 claude-project-mcp emdash-site
 claude-project-mcp grafana
 claude-project-mcp sentry
+claude-skills ego-browser
 codex-hooks config
 codex-hooks hooks.json
 codex-marketplace openai-bundled
@@ -41,3 +42,4 @@ codex-plugin spreadsheets@openai-primary-runtime
 codex-plugin template-creator@openai-primary-runtime
 codex-plugin unified-computer-use@openai-bundled
 codex-plugin visualize@openai-bundled
+codex-rules default.rules

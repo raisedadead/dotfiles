@@ -262,7 +262,7 @@ Probe the source and the runtime for model names, plugin revisions, tool invento
 
 ### Skills
 
-A first-party skill is a folder in `dot_claude/skills/<name>/`. A plugin skill comes with its plugin. The one third-party skill outside a plugin is the vendor skill `rex` ([SKILLS.md](SKILLS.md)).
+A first-party skill is a folder in `dot_claude/skills/<name>/`. A plugin skill comes with its plugin. The third-party skills outside a plugin are the vendor skills `rex` and `ego-browser` ([SKILLS.md](SKILLS.md#vendor-skills)).
 
 First-party skills have two prefixes. `cmd-` means the operator usually starts the skill. `rig-` means the model loads the skill on its own. [SKILLS.md](SKILLS.md) lists them and holds the order in which skills compose.
 
@@ -366,6 +366,23 @@ The source does not own model routing, credentials, first-run or consent state, 
 The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `APPEND_SYSTEM.md`, `mcp.json`, `agents/`, `extensions/`, `rules/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions.
 
 [.chezmoiignore](../.chezmoiignore) allows only those paths. The source does not own `auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, `bin/`, `npm/`, `install/`, `pi-web-access/` or `skills/`: they hold credentials, caches and installed state. Capture a changed file with `chezmoi add`, commit in `dot_pi/`, then bump the gitlink (see [Private submodules](#private-submodules)).
+
+## ego lite
+
+ego lite is the default browser of Claude Code, Oh My Pi and Pi. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command. The Claude and Pi rules set the default. Oh My Pi finds the skill in `~/.agents/skills`.
+
+The app writes these items when it starts, and it has no setting to stop this ([citrolabs/ego-lite#428](https://github.com/citrolabs/ego-lite/issues/428)). It replaces other content at the skill paths, so do not put your own skill there.
+
+| Item                                                                           | Effect                                                                                       |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `~/.claude/skills/ego-browser`, `~/.agents/skills/ego-browser`                 | The agents find the skill. Claude Code reads the first path. Oh My Pi and Pi read the second |
+| `~/.codex/rules/default.rules`                                                 | Codex runs `ego-browser` with no ask                                                         |
+| `~/.hermes/skills/ego-browser`, `~/.gemini/antigravity-cli/skills/ego-browser` | Hermes and Antigravity find the skill                                                        |
+| `~/.local/bin/ego-browser`, `~/.local/share/ego`                               | The command and its links into the app                                                       |
+| `~/.zshrc`                                                                     | One PATH line. zsh does not read this file, because `ZDOTDIR` is `~/.config/zsh`             |
+| `~/Library/LaunchAgents/com.citrolabs.EgoUpdater.wake.plist`                   | The app updater, each hour                                                                   |
+
+The app owns these items, and the source does not hold them. `agent-additions.txt` approves the Claude skill and the Codex rules file, so the doctor does not warn about them. The approval covers the whole Codex rules file: the doctor does not show a later rule in it.
 
 ## Operator tools
 

@@ -44,6 +44,7 @@ flowchart TD
 ## Vendor skills
 
 - `rex` teaches the `rex` CLI. It is the stub that `rex skill setup` writes, and it has no prefix. Do not edit it: `rex skill status` reports a changed byte as `outdated`. When a Rex release ships a new stub, `chezmoi-claude-doctor` writes it over the source copy and warns until you commit it.
+- `ego-browser` teaches the `ego-browser` CLI of ego lite, the default browser of the agents. It is a link into the app, so it changes with the app. See [ego lite](ARCHI.md#ego-lite).
 
 ## Change behaviour
 
