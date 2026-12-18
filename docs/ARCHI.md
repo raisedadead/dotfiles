@@ -71,7 +71,7 @@ Stage a shell startup change with an isolated destination and state file before 
 
 ### Private submodules
 
-`dot_claude/` and `dot_omp/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. Do not change `dot_claude/` without an explicit request.
+`dot_claude/`, `dot_omp/` and `dot_pi/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. Do not change `dot_claude/` without an explicit request.
 
 - A commit inside a submodule runs `.githooks/post-commit`. The hook commits the gitlink bump in `~/.dotfiles` as `chore(<dir>): bump to <sha>`.
 - The hook makes no commit when there is no superproject, when the parent is mid-merge or mid-rebase, or when `HEAD` already records the gitlink.
@@ -357,9 +357,15 @@ The rig tool `mcp__rig__land` lands the branch (see `dot_claude/RIG.md`). Check:
 
 ## Oh My Pi
 
-Homebrew owns the `omp` binary. The private `dot_omp/private_agent/.config.managed.yml` owns appearance, input, todo reminders, stop detection and the disabled built-in browser. `dot_omp/private_agent/modify_private_config.yml` merges those keys into the default profile's `~/.omp/agent/config.yml` on macOS. It leaves the existing file byte-for-byte unchanged when its settings already match.
+Homebrew owns the `omp` binary. The private `dot_omp/private_agent/.config.managed.yml` owns appearance, input, todo reminders, stop detection and the disabled built-in browser. `dot_omp/private_agent/modify_private_config.yml` merges those keys into the default profile's `~/.omp/agent/config.yml` on macOS. It leaves the existing file byte-for-byte unchanged when its settings already match. `dot_omp/private_agent/` also holds the agent's `mcp.json` and `extensions/atuin.ts`.
 
 The source does not own model routing, credentials, first-run or consent state, sessions, or installed plugins. It does not change discovery or approval defaults. Neither `.omp` nor `agent` is an exact directory. `~/.agents/skills/rex/SKILL.md`, the Rex stub that `rex skill setup --agent pi` writes and that Pi, Codex and OpenCode read, is a link to `~/.claude/skills/rex/SKILL.md` (`dot_agents/skills/rex/symlink_SKILL.md`), so the doctor's refresh of the Claude copy covers it. See [daily use](README.md#oh-my-pi) for the capture loop.
+
+## Pi
+
+The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `APPEND_SYSTEM.md`, `mcp.json`, `agents/`, `extensions/`, `rules/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions.
+
+[.chezmoiignore](../.chezmoiignore) allows only those paths. The source does not own `auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, `bin/`, `npm/`, `install/`, `pi-web-access/` or `skills/`: they hold credentials, caches and installed state. Capture a changed file with `chezmoi add`, commit in `dot_pi/`, then bump the gitlink (see [Private submodules](#private-submodules)).
 
 ## Operator tools
 

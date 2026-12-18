@@ -13,16 +13,18 @@
 | Terminal   | [Ghostty](https://ghostty.org), [tmux](https://github.com/tmux/tmux), [zsh](https://www.zsh.org)                                     |
 | Editor     | [Neovim](https://neovim.io) with [a small Lua config](dot_config/nvim/), [Zed](https://zed.dev)                                      |
 | Desktop    | [AeroSpace](https://github.com/nikitabobko/AeroSpace), [SketchyBar](https://felixkratz.github.io/SketchyBar)                         |
-| Agent      | [Claude Code](https://claude.com/claude-code), [Oh My Pi](https://omp.sh/)                                                           |
+| Agent      | [Claude Code](https://claude.com/claude-code), [Oh My Pi](https://omp.sh/), [Pi](docs/ARCHI.md#pi)                                   |
 
-This public repository holds the shared configuration. `dot_claude/` and `dot_omp/` are submodules of the private repository, each on its own branch. Claude Code has the [agent rig](docs/ARCHI.md#claude-code); [Oh My Pi](docs/ARCHI.md#oh-my-pi) tracks only selected preferences.
+This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. Claude Code has the [agent rig](docs/ARCHI.md#claude-code); [Oh My Pi](docs/ARCHI.md#oh-my-pi) tracks only selected preferences; [Pi](docs/ARCHI.md#pi) tracks its agent configuration.
 
 ```mermaid
 flowchart LR
     P["Public repository<br/>shared configuration"] -->|"chezmoi apply"| H["$HOME"]
     P --- C["dot_claude/ submodule<br/>private, own branch"]
     P --- O["dot_omp/ submodule<br/>private, own branch"]
+    P --- I["dot_pi/ submodule<br/>private, own branch"]
     C -->|"deploys to"| HC["~/.claude<br/>agent rig"]
+    I -->|"deploys to"| HI["~/.pi<br/>agent configuration"]
     O -->|"deploys to"| HO["~/.omp<br/>selected preferences"]
 ```
 

@@ -12,7 +12,19 @@ install.sh
 .config/zsh/.zsh_sessions
 .bin/test_*.py
 .bin/ws
-.pi
+.pi.*-*
+.pi/*
+!.pi/RIG.md
+!.pi/agent
+.pi/agent/*
+!.pi/agent/AGENTS.md
+!.pi/agent/APPEND_SYSTEM.md
+!.pi/agent/settings.json
+!.pi/agent/mcp.json
+!.pi/agent/rules
+!.pi/agent/agents
+!.pi/agent/extensions
+!.pi/agent/themes
 .claude.*-*
 .omp.*-*
 .claude/mods/*/src
@@ -33,6 +45,9 @@ tests
 {{- if or (ne .chezmoi.os "darwin") (not (stat (joinPath .chezmoi.sourceDir "dot_omp/private_agent/.config.managed.yml"))) }}
 .omp
 {{- end }}
+{{- if not (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md")) }}
+.pi
+{{- end }}
 {{- if ne .chezmoi.os "darwin" }}
 Library
 .1password
@@ -48,6 +63,7 @@ Library
 {{- end }}
 {{- if ne .chezmoi.hostname "mrugesh-mbp" }}
 .claude/rules/36-host-tools.md
+.pi/agent/rules/36-host-tools.md
 {{- end }}
 {{- if and (ne .chezmoi.os "darwin") (not (stat (joinPath .chezmoi.homeDir ".config/chezmoi/age-identity.txt"))) }}
 .config/1Password/ssh/agent.toml

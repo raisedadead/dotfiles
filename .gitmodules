@@ -7,3 +7,7 @@
 	path = dot_omp
 	url = git@github.com:raisedadead/dotfiles-private.git
 	branch = dot_omp
+[submodule "dot_pi"]
+	path = dot_pi
+	url = git@github.com:raisedadead/dotfiles-private.git
+	branch = dot_pi

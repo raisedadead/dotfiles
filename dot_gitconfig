@@ -41,6 +41,8 @@ submoduleSummary = true
 update = merge
 [submodule "dot_omp"]
 update = merge
+[submodule "dot_pi"]
+update = merge
 
 [merge]
 conflictstyle = diff3
