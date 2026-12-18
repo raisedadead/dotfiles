@@ -11,11 +11,20 @@
 | Deployment | [chezmoi](https://www.chezmoi.io), [age](https://age-encryption.org) encryption, [1Password](https://1password.com) for keys and SSH |
 | Packages   | [Homebrew](https://brew.sh), from a separate [Brewfile repository](https://github.com/raisedadead/Brewfile)                          |
 | Terminal   | [Ghostty](https://ghostty.org), [tmux](https://github.com/tmux/tmux), [zsh](https://www.zsh.org)                                     |
-| Editor     | [Neovim](https://neovim.io) with [a small Lua config](dot_config/nvim/), [Zed](https://zed.dev)                                    |
+| Editor     | [Neovim](https://neovim.io) with [a small Lua config](dot_config/nvim/), [Zed](https://zed.dev)                                      |
 | Desktop    | [AeroSpace](https://github.com/nikitabobko/AeroSpace), [SketchyBar](https://felixkratz.github.io/SketchyBar)                         |
-| Agent      | [Claude Code](https://claude.com/claude-code), [Oh My Pi](https://omp.sh/)                                                               |
+| Agent      | [Claude Code](https://claude.com/claude-code), [Oh My Pi](https://omp.sh/)                                                           |
 
 This public repository holds the shared configuration. `dot_claude/` and `dot_omp/` are submodules of the private repository, each on its own branch. Claude Code has the [agent rig](docs/ARCHI.md#claude-code); [Oh My Pi](docs/ARCHI.md#oh-my-pi) tracks only selected preferences.
+
+```mermaid
+flowchart LR
+    P["Public repository<br/>shared configuration"] -->|"chezmoi apply"| H["$HOME"]
+    P --- C["dot_claude/ submodule<br/>private, own branch"]
+    P --- O["dot_omp/ submodule<br/>private, own branch"]
+    C -->|"deploys to"| HC["~/.claude<br/>agent rig"]
+    O -->|"deploys to"| HO["~/.omp<br/>selected preferences"]
+```
 
 ## Documents
 

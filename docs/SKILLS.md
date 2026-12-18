@@ -6,6 +6,20 @@ A task has one driver. Every other skill is a reference: it gives a rubric that 
 
 Follow the order. A design skill that you read after the code exists can only criticise the code.
 
+```mermaid
+flowchart TD
+    T["Task"] --> K{"Kind of task"}
+    K -->|"Change behaviour"| B["whetstone:tdd-cycle drives<br/>live dossier: dossier:build"]
+    K -->|"Change a design"| D["whetstone:codebase-design: module boundary moves<br/>whetstone:doubt-pass: costly to reverse<br/>whetstone:grill: several readings<br/>whetstone:prototype, whetstone:domain-modeling"]
+    K -->|"Reduce complexity"| R["/simplify applies the fix,<br/>then tiger-style checks the column budget"]
+    K -->|"Find a defect"| F["whetstone:diagnose drives<br/>web-perf: Core Web Vitals<br/>dossier:backprop: after the fix"]
+    K -->|"Check a claim, write a report"| C["research-report, dossier:verify,<br/>html-report, skill-smith"]
+    K -->|"Harden a boundary"| H["security-review"]
+    K -->|"No recipe applies"| N["Do the work"]
+    B --> B1["whetstone:anti-slop inside the driver's job<br/>(only when the kernel's anti-slop line names the change)"]
+    B --> B2["one whetstone:reviewer before push, every change"]
+```
+
 ## Prefixes
 
 `cmd-` means the operator usually starts the skill. `rig-` means the model loads the skill on its own. Neither prefix changes who can run it.

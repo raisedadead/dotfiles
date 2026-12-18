@@ -6,7 +6,21 @@ The **source** is the configuration in `~/.dotfiles`. A **target** is the instal
 
 The private sources `dot_claude/` and `dot_omp/` deploy to `~/.claude` and `~/.omp`, respectively.
 
+```mermaid
+flowchart LR
+    S["Source<br/>~/.dotfiles"] -->|"chezmoi apply"| T["Target<br/>file under $HOME"]
+    T -->|"chezmoi re-add<br/>(capture, only when you run it)"| S
+```
+
 ## Install or recover a machine
+
+```mermaid
+flowchart TD
+    A["1. Install Homebrew and 1Password<br/>enable the SSH agent"] --> B["2. Restore the age identity<br/>~/.config/chezmoi/age-identity.txt, mode 600"]
+    B --> C["3. brew install chezmoi git fnm"]
+    C --> D["chezmoi init --source ~/.dotfiles ..."]
+    D --> E["~/.dotfiles/install.sh"]
+```
 
 1. Install Homebrew and 1Password. Enable the 1Password SSH agent.
 
@@ -55,6 +69,14 @@ git -C ~/.dotfiles commit -m "feat(zsh): ..."
 
 No output from `chezmoi status` means no drift.
 
+```mermaid
+flowchart LR
+    e["1. edit the target"] --> s["2. chezmoi status"]
+    s --> d["3. chezmoi diff<br/>optional"]
+    d --> r["4. chezmoi re-add"]
+    r --> g["git add + commit<br/>in ~/.dotfiles"]
+```
+
 Run `chezmoi apply` in a terminal, not in an agent shell. Without a terminal, chezmoi exits 1 with `could not open a new TTY`.
 
 ## A file under `~/.claude`
@@ -75,6 +97,12 @@ The macOS Brewfile installs `omp`. Upgrade it in the normal Homebrew update, or 
 
 On a fresh machine OMP uses its normal defaults except for the preferences in `dot_omp/private_agent/.config.managed.yml`. chezmoi merges those keys into `~/.omp/agent/config.yml` and leaves other settings in place.
 
+```mermaid
+flowchart LR
+    M[".config.managed.yml<br/>dot_omp/private_agent"] -->|"modify_private_config.yml merges managed keys"| L["~/.omp/agent/config.yml"]
+    O["Other live settings"] -.->|"left in place"| L
+```
+
 To keep a preference changed in `/settings`, copy just that key and value into `.config.managed.yml`. `chezmoi re-add` skips the modify template; don't capture the entire live file. Edit the manifest, commit in `dot_omp/`, and apply the named target:
 
 ```sh
@@ -82,6 +110,22 @@ home apply ~/.omp/agent/config.yml
 ```
 
 Removing a key from the manifest stops managing it; it does not remove the live key. Reset a supported key in OMP if you want the default back. Omit credentials, setup and consent flags, model routing, and other machine-local settings. Sign in separately on each machine.
+
+## Which command?
+
+```mermaid
+flowchart TD
+    Q{"What do you need?"}
+    Q -->|"Undo a target edit"| A["chezmoi diff target, then chezmoi apply target<br/>operator: home apply target"]
+    Q -->|"Keep a target edit"| B{"Plain or encrypted file?"}
+    B -->|"yes"| B1["chezmoi re-add target"]
+    B -->|"template, modify script, external"| B2["chezmoi edit --apply target<br/>chezmoi merge target, three-way, for a template"]
+    Q -->|"Track a new file"| C{"Kind of file?"}
+    C -->|"plain"| C1["chezmoi add target"]
+    C -->|"secret"| C2["chezmoi add --encrypt target"]
+    C -->|"private rig file"| C3["chezmoi source-path target,<br/>then commit in the owning submodule"]
+    Q -->|"Push"| D["operator: home push"]
+```
 
 ## Restore a target from source
 

@@ -9,6 +9,15 @@ Other documents own these topics:
 - [SKILLS.md](SKILLS.md): the order in which skills compose.
 - [dot_claude/RIG.md](../dot_claude/RIG.md) (private): the internals of the rig.
 
+```mermaid
+flowchart LR
+    R["README.md<br/>tool chain, entry point"] --> I["docs/README.md<br/>install, daily commands"]
+    R --> A["docs/ARCHI.md<br/>ownership, load order"]
+    R --> M["docs/MAINTENANCE.md<br/>checks"]
+    A --> S["docs/SKILLS.md<br/>skill order"]
+    A -.-> G["dot_claude/RIG.md<br/>rig internals, private"]
+```
+
 ## Deployment and capture
 
 The source is `~/.dotfiles`. Settings: [.chezmoi.toml.tmpl](../.chezmoi.toml.tmpl). Nothing captures a target on its own.
@@ -24,6 +33,21 @@ The source is `~/.dotfiles`. Settings: [.chezmoi.toml.tmpl](../.chezmoi.toml.tmp
    1. Validate the target with its own tool.
    1. Run `chezmoi re-add <target>`, read the source diff and commit.
 1. **Push.** The operator runs `home push`. It does not reach a repository outside `~/.dotfiles`.
+
+```mermaid
+flowchart TD
+    Q{"Where was<br/>the change made?"}
+    Q -->|"In the source<br/>(default)"| S1["Edit the file under ~/.dotfiles"]
+    S1 --> S2["Run its checks"]
+    S2 --> S3["Commit in the owning repository<br/>(a submodule hook bumps the gitlink)"]
+    S3 --> S4["Apply that one target<br/>mcp__rig__dotfile_apply or chezmoi apply"]
+    Q -->|"In the target<br/>(you, an installer, an app)"| C1["Read chezmoi status and the target diff"]
+    C1 --> C2["Show the diff, ask before an agent edits"]
+    C2 --> C3["Validate with the target's own tool"]
+    C3 --> C4["chezmoi re-add target,<br/>read the source diff, commit"]
+    S4 --> P["Operator runs home push"]
+    C4 --> P
+```
 
 Read `chezmoi status` before a bare `chezmoi re-add`. A bare `re-add` captures every modified target, including an installer or runtime write. If the list holds a change you did not make, capture one target at a time. Revert the rest with `chezmoi apply <target>`.
 
@@ -58,6 +82,21 @@ Stage a shell startup change with an isolated destination and state file before 
 
 To add a private directory, run `dotfiles-privatize.sh <dir> [--push]`. It creates an orphan branch named `<dir>` and seeds the hooks.
 
+```mermaid
+sequenceDiagram
+    participant Op as Operator
+    participant Sub as Submodule (dot_claude or dot_omp)
+    participant Top as Parent (~/.dotfiles)
+    participant Rem as Remotes
+    Op->>Sub: git commit
+    Sub->>Sub: pre-commit runs gitleaks (exit 1 on a finding)
+    Sub->>Top: post-commit commits "chore(dir): bump to sha"
+    Note over Top: No commit when there is no superproject,<br/>mid-merge or mid-rebase, or HEAD already records the gitlink
+    Op->>Top: home push
+    Top->>Rem: push submodules, then the parent
+    Note over Top: parent pre-push exits 1 when a pushed gitlink<br/>commit is on no remote, or it cannot check it
+```
+
 ## Terminal stack
 
 | Layer       | Source                                                                                | Owns                                                  |
@@ -69,6 +108,15 @@ To add a private directory, run `dotfiles-privatize.sh <dir> [--push]`. It creat
 | Editor      | [Neovim](../dot_config/nvim/)                                                         | Local Lua config and explicit packages                |
 | Editor, GUI | [Zed](../dot_config/zed/keymap.json)                                                  | Vim mode; `jj`, `jk`, `kj` and `kk` leave insert mode |
 
+```mermaid
+flowchart TD
+    D["AeroSpace<br/>desktop shortcuts, read first"] --> T["Ghostty<br/>rendering, selection, scrollback, key rewrites"]
+    T --> X["tmux<br/>sessions, panes, popups, C-Space prefix"]
+    X --> Z["zsh<br/>emacs editing, completions, history"]
+    Z --> E["Neovim<br/>local Lua config, explicit packages"]
+    Zed["Zed, GUI editor<br/>vim mode"]
+```
+
 tmux keeps the vanilla 3.8 keys and has no root binding, so every Alt key reaches zsh and Neovim. Its additions sit behind the `C-Space` prefix: `h/j/k/l` select a pane, `Tab` opens a floating shell in the pane's folder, `o` the switcher, `g` lazygit, `r` the reader, `e` the URL picker and `A` the actions menu (park, unpark, break, sync panes, reload). Before you assign a key, check `ghostty +list-keybinds`, `tmux list-keys -T prefix` and `bindkey`.
 
 Ghostty rewrites Ctrl+Shift+W/E/A/S to ESC and the control byte. The pane receives `M-C-w/e/a/s`: zsh binds them, and Neovim maps them back to Ctrl+W/E/A/S ([keymaps.lua](../dot_config/nvim/lua/config/keymaps.lua)).
@@ -76,6 +124,21 @@ Ghostty rewrites Ctrl+Shift+W/E/A/S to ESC and the control byte. The pane receiv
 tmux adds client `extkeys` when Ghostty answers XTVERSION. Without that answer, for example over SSH or in nested tmux, the client stays in legacy mode. Check the client features, not only `extended-keys`.
 
 The tmux + Ghostty side and the Rex side share no code: no tmux or Ghostty file calls Rex, and no Rex file calls a tmux script. A similar feature has its own implementation on each side.
+
+```mermaid
+flowchart LR
+    subgraph TG["Ghostty + tmux side"]
+        direction TB
+        g1["Ghostty, tmux scripts and pickers"]
+    end
+    subgraph RX["Rex side"]
+        direction TB
+        r1["Rex Lua modules<br/>rex.action, rex.ui.pick, rex.exec"] --> r2["dot_config/rex/bin helpers"]
+    end
+    B[("switcher bookmarks<br/>$XDG_STATE_HOME/switcher/bookmarks<br/>shared data only")]
+    TG <-->|"own code reads and writes"| B
+    RX <-->|"own code reads and writes"| B
+```
 
 Keep the Ghostty shell-integration feature `path` enabled. Mouse drag selects in tmux. Shift+drag selects in the terminal.
 
@@ -117,6 +180,15 @@ Neovim 0.12+ loads [lua/config](../dot_config/nvim/lua/config/) directly. `vim.p
 ### Rex
 
 [dot_config/rex](../dot_config/rex/) holds the Rex terminal config. [init.lua](../dot_config/rex/init.lua) loads `lib.lua`, then one Lua module for each feature. [bin](../dot_config/rex/bin/) holds the helper scripts. `rex-open FILE[:LINE[:COL]]` opens the editor in a new tab of the current session. Outside Rex it runs the editor in place.
+
+```mermaid
+flowchart TD
+    I["init.lua"] --> L["lib.lua"]
+    I --> M["one Lua module per feature<br/>side, workspace, pickers, agents, beside, keys"]
+    H["bin/ helper scripts<br/>rex-open, rex-ask, rex-popup"]
+    C["apply: run_onchange_before_rex-config-check<br/>rex config check, stops on error"] --> D["apply: run_onchange_after_rex-defaults<br/>defaults write, themes merge, xterm-rex terminfo"]
+    D --> RL["operator: rex config check && rex config reload"]
+```
 
 Rex and Ghostty with tmux are both daily terminals. Each Rex path in a shared file is behind one gate: `[[ $TERM_PROGRAM == rex && -n $REX_BLOCK && -z $TMUX ]]`. Outside the gate, zsh and `mdr` behave as before.
 
@@ -164,6 +236,19 @@ Claude Code is the only agent rig. It owns its kernel and its runtime. The opera
 | [skills](../dot_claude/skills/)                                                     | Reusable work; the helper agents ship in the whetstone plugin                |
 | [rtk config.toml](../Library/private_Application%20Support/private_rtk/config.toml) | RTK filters and hook exclusions; `git`, `rg` and `grep` are excluded         |
 
+```mermaid
+flowchart LR
+    subgraph SRC["Source in dot_claude/ (private submodule)"]
+        s1[".settings.managed.json<br/>hooks, plugins, MCP, settings"]
+        s2["mods/rig + RIG.md<br/>hooks, gates, guard, checks, statusline"]
+        s3["CLAUDE.md + rules/<br/>kernel, path-scoped instructions"]
+        s4["skills/<br/>cmd- and rig- skills, and the rex vendor stub"]
+    end
+    SRC -->|"chezmoi apply"| RT["~/.claude runtime"]
+    P["whetstone plugin<br/>helper agents"] --> RT
+    RTK["rtk config.toml, in Library/<br/>RTK filters and hook exclusions<br/>git, rg, grep excluded"]
+```
+
 Probe the source and the runtime for model names, plugin revisions, tool inventories and rule thresholds. A configured key shows intent. The handler and its probe show behavior.
 
 [MAINTENANCE.md](MAINTENANCE.md#choose-checks-for-your-change) selects the checks for a change. Each rig-guard check matches command text and needs `shfmt` to read shell syntax. The guard is not a sealed boundary.
@@ -202,11 +287,34 @@ Each project has one workspace: `<repo>/.scratchpad/` of the main checkout when 
 | `dossier/`     | Dossiers and their archive, owned by the dossier plugin |
 | `_archive/`    | Moved files and closed rows                             |
 
+```mermaid
+flowchart TD
+    W["Project workspace<br/>repo/.scratchpad/ if git ignores it, else ~/.scratchpad/"]
+    W --- a["OPEN-WORK.md"]
+    W --- b["LINKED"]
+    W --- c["handoff/"]
+    W --- d["tmp/"]
+    W --- e["research/"]
+    W --- f["plans/"]
+    W --- g["dossier/"]
+    W --- h["_archive/"]
+    WT["Linked worktree"] -.->|"uses the workspace of"| W
+    SM["Submodule"] -.->|"is its own project"| W2["Its own workspace"]
+```
+
 At `startup` and `clear`, the rig builds a status note from the workspace files and Git. With the dossier plugin, it takes the waiting and paused lines from `ds triage --json`, and a line whose `after O<N>` rows are not done goes on its own line. The note lists the handoffs, the lines in progress, the lines that wait on the operator, the paused lines and the unpushed work. It adds one line for each project in `LINKED`. If the note takes more than 2 seconds, the session starts with what is ready.
 
 ### Worktrees and RTK
 
 A session starts in the main checkout and works in `wt` worktrees by full path. `worktree.bgIsolation` is `none`, and a background session does the same. After `EnterWorktree`, Claude Code refuses an edit to the main checkout. Branch form: `<type>/cc-<first 6 of session ID>-<topic>`.
+
+```mermaid
+flowchart LR
+    M["Main checkout<br/>session starts here"] -->|"rig-worktree"| W["wt worktree<br/>type/cc-id6-topic"]
+    W -->|"work, checks, review"| B["Branch"]
+    B -->|"fast-forward land<br/>from main checkout"| D["Default branch"]
+    B -->|"pull-request branch:<br/>push from worktree first"| PR["Pull request"]
+```
 
 A job goes back to the main checkout as a branch. A pull-request branch is pushed from its worktree first. A fast-forward to the default branch lands from the main checkout. `dot_claude/RIG.md`, "Land a job", holds the steps.
 

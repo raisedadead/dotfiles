@@ -8,6 +8,14 @@ Diagnose only. Do not apply, repair, update or commit during a check. Report eac
 
 `maint-check [<base>]` reads this table: it matches each path changed since `<base>` against the `Paths` globs, runs the checks that a script can judge, and prints the others as `BY HAND`.
 
+```mermaid
+flowchart LR
+    G["paths changed since base<br/>default main"] --> M["maint-check matches<br/>Paths globs below"]
+    M --> A["Checks a script can judge<br/>and backticked commands: run"]
+    M --> B["Other checks and prose steps<br/>printed as BY HAND"]
+    A --> E["exit 1 when a check fails"]
+```
+
 | Change                                                                                                | Paths                                                                                                                                                                                                                    | Checks                                                                  |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | Documentation                                                                                         | `docs/**` `*.md` `.mdformat.toml` `symlink_dot_prettierignore`                                                                                                                                                           | Local links, code blocks, preserved constraints, and `git diff --check` |
