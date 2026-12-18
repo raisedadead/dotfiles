@@ -27,6 +27,7 @@ flowchart TD
 ## First-party skills
 
 - `cmd-status` reports where the work stands. It changes nothing.
+- `cmd-triage` groups the open-work lines by topic, explains each line with proof, and asks the operator about one topic per turn.
 - `cmd-continue` picks up the newest handoff or the next open-work line.
 - `cmd-handoff` writes a handoff file for another session or person.
 - `cmd-recall` finds what was done or decided before.
