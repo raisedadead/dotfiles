@@ -340,7 +340,15 @@ After `EnterWorktree`, the same check refuses a typed `!` command `git -C ~/<pat
 - `correctionsPer100`: operator corrections for each 100 operator messages. The `CORRECTION` pattern in the script lists the correction words.
 - `refusalsPer100`: rig refusals for each 100 tool results. A refusal is a failed tool result that a hook, the guard or the permission layer wrote.
 
-Probe sessions do not count. Check: [G1](MAINTENANCE.md#g1-rig-metrics).
+Probe sessions do not count.
+
+The output also has a `cards` object: the approval cards that the operator saw in the window. It reads `~/.local/state/jev/asks.jsonl` and uses only the `ts` and `kind` of each line with `answer` equal to `ask`. It never reads or prints the `command` and `summary` fields. A missing file gives zero counts, and a broken line is skipped.
+
+- `total`: the cards of the window. `perDay`: `total` divided by the days of the window, to one decimal.
+- `days`: the count for each UTC date, the same date rule as the window. A day with no card is not listed.
+- `areas`: the count for each area, largest first. The `AREAS` list in the script gives the order of the tests on `kind`, and the first match wins. A card with no kind is in `other`.
+
+Check: [G1](MAINTENANCE.md#g1-rig-metrics).
 
 ### Job scripts
 

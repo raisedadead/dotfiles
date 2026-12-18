@@ -1,10 +1,11 @@
 #!/usr/bin/env -S bun --no-env-file --config=/dev/null
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const DAY = 86_400_000;
 const HOME = process.env.HOME ?? "";
 const PROJECTS = join(HOME, ".claude/projects");
+const ASKS = join(HOME, ".local/state/jev/asks.jsonl");
 const SHORT = 260;
 const RESULT_CHARS = 500;
 
@@ -120,6 +121,47 @@ function count(since: number, until: number): Week[] {
   return [...weeks.values()].sort((a, b) => a.week.localeCompare(b.week));
 }
 
+// First match wins. A card is counted by its kind alone; the command and summary fields are never read.
+const AREAS: [string, (kind: string) => boolean][] = [
+  ["land", kind => kind.startsWith("land")],
+  ["chain", kind => kind === "chain"],
+  ["1password run", kind => kind.includes("op run")],
+  ["1password other", kind => ["1PASSWORD", "op read", "op item", "op environment", "op document"].some(word => kind.includes(word))],
+  ["docker inspect", kind => ["docker inspect", "docker service inspect", "docker config", "compose config"].some(word => kind.includes(word))],
+  ["secret file", kind => kind.includes("SECRET FILE")],
+  ["env dump", kind => kind.includes("VALUE: env") || kind.includes("printenv")],
+  ["dotfile_apply", kind => kind.startsWith("dotfile_apply")],
+  ["worktree_remove", kind => ["worktree_remove", "wt remove", "git worktree remove"].some(word => kind.startsWith(word))],
+  ["push, ship and gh", kind => ["git push", "home push", "ship", "gh "].some(word => kind.startsWith(word))],
+  ["claude start", kind => kind.startsWith("claude")],
+  ["infra and cloud", kind => ["kubectl", "docker", "cf ", "helm", "terraform", "ansible", "wrangler"].some(word => kind.includes(word))],
+];
+
+const areaOf = (kind: string): string => AREAS.find(([, test]) => test(kind))?.[0] ?? "other";
+
+function cardCounts(since: number, until: number, days: number) {
+  const byDay: Record<string, number> = {};
+  const byArea: Record<string, number> = {};
+  let total = 0;
+  const text = existsSync(ASKS) ? readFileSync(ASKS, "utf8") : "";
+  for (const line of text.split("\n")) {
+    let row: Row | null;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const at = Date.parse(row?.ts ?? "");
+    if (row?.answer !== "ask" || !(at >= since && at < until)) continue;
+    const area = areaOf(typeof row.kind === "string" ? row.kind : "");
+    total += 1;
+    byDay[dayOf(at)] = (byDay[dayOf(at)] ?? 0) + 1;
+    byArea[area] = (byArea[area] ?? 0) + 1;
+  }
+  const areas = Object.fromEntries(Object.entries(byArea).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
+  return { total, perDay: Math.round((total / days) * 10) / 10, days: Object.fromEntries(Object.entries(byDay).sort()), areas };
+}
+
 function report(days: number, until: number) {
   const since = until - days * DAY;
   const weeks = count(since, until);
@@ -133,6 +175,7 @@ function report(days: number, until: number) {
     window: { since: dayOf(since), until: dayOf(until - DAY), days },
     weeks: weeks.map(shown),
     total: shown({ operatorMessages: sum("operatorMessages"), corrections: sum("corrections"), toolResults: sum("toolResults"), refusals: sum("refusals") }),
+    cards: cardCounts(since, until, days),
   };
 }
 

@@ -110,6 +110,92 @@ test("the numbers come per ISO week, inside the window only", () => {
   ]);
 });
 
+const ASKS = ".local/state/jev/asks.jsonl";
+
+const putAsks = (rows: unknown[]) => put(join(home, ASKS), rows);
+
+const card = (kind?: string, ts = TS, answer = "ask") => ({ ts, kind, answer, command: "PRIVATE-COMMAND-TEXT", summary: ["PRIVATE-SUMMARY-TEXT"] });
+
+test("a card counts in its area, one case for each area, and the largest area comes first", () => {
+  const kinds = {
+    land: "land · repo",
+    chain: "chain",
+    "1password run": "op run --env-file x",
+    "1password other": "op read op://x",
+    "docker inspect": "docker service inspect web",
+    "secret file": "⚠ READS A SECRET FILE: x",
+    "env dump": "⚠ SHOWS A SECRET VALUE: env",
+    dotfile_apply: "dotfile_apply ~/.zshrc",
+    worktree_remove: "worktree_remove x",
+    "push, ship and gh": "git push origin x",
+    "claude start": "claude --resume",
+    "infra and cloud": "kubectl get pods",
+    other: "ls",
+  };
+
+  putAsks([...Object.values(kinds).map(kind => card(kind)), card()]);
+  const { cards } = report("--until", UNTIL, "7");
+  expect(cards.total).toBe(14);
+  expect(cards.perDay).toBe(2);
+  expect(cards.days).toEqual({ "2026-11-12": 14 });
+  expect(cards.areas).toEqual(Object.fromEntries(Object.keys(kinds).map(area => [area, area === "other" ? 2 : 1])));
+  expect(Object.keys(cards.areas)[0]).toBe("other");
+});
+
+test("each pattern of an area matches", () => {
+  putAsks([
+    card("ship · x"), card("gh pr ready"), card("1PASSWORD item"), card("op item get x"), card("op environment x"), card("op document x"),
+    card("docker inspect x"), card("docker config ls"), card("compose config"), card("printenv"), card("helm list"), card("cf zones"), card("terraform plan"),
+    card("ansible-playbook x"), card("wrangler deploy"), card("docker ps"), card("wt remove · x"), card("git worktree remove x"), card("home push (2 commits)"),
+  ]);
+  const { areas } = report("--until", UNTIL, "7").cards;
+  expect(areas).toEqual({ "infra and cloud": 6, "1password other": 4, "docker inspect": 3, "push, ship and gh": 3, worktree_remove: 2, "env dump": 1 });
+});
+
+test("the first matching area wins", () => {
+  putAsks([card("⚠ READS A SECRET FILE: op run x"), card("land · op run x"), card("kubectl exec -- printenv"), card("docker inspect kubectl")]);
+  const { areas } = report("--until", UNTIL, "7").cards;
+  expect(areas).toEqual({ "1password run": 1, land: 1, "docker inspect": 1, "env dump": 1 });
+});
+
+test("only a card inside the window counts, and an answer other than ask does not", () => {
+  putAsks([
+    card("land", "2026-11-05T23:59:59Z"),
+    card("land", "2026-11-06T00:00:00Z"),
+    card("land", "2026-11-12T23:59:59Z"),
+    card("land", "2026-11-13T00:00:00Z"),
+    card("land", TS, "tool"),
+    card("land", TS, "closed"),
+  ]);
+  const { cards } = report("--until", UNTIL, "7");
+  expect(cards.total).toBe(2);
+  expect(cards.days).toEqual({ "2026-11-06": 1, "2026-11-12": 1 });
+  expect(cards.perDay).toBe(0.3);
+});
+
+test("a broken line is skipped, and a missing file gives zeros", () => {
+  mkdirSync(join(home, ".local/state/jev"), { recursive: true });
+  writeFileSync(join(home, ASKS), [JSON.stringify(card("land")), "{not json", "", "null", JSON.stringify(card("chain"))].join("\n") + "\n");
+  expect(report("--until", UNTIL, "7").cards).toMatchObject({ total: 2, areas: { land: 1, chain: 1 } });
+  rmSync(join(home, ASKS));
+  expect(report("--until", UNTIL, "7").cards).toEqual({ total: 0, perDay: 0, days: {}, areas: {} });
+});
+
+test("a log that cannot be read is an error, not zero cards", () => {
+  rmSync(join(home, ASKS), { force: true });
+  mkdirSync(join(home, ASKS), { recursive: true });
+  const { code } = run("--until", UNTIL, "7");
+  rmSync(join(home, ASKS), { recursive: true });
+  expect(code).not.toBe(0);
+});
+
+test("no command or summary text reaches the output", () => {
+  putAsks([card("land"), card("op run x"), card()]);
+  const { out } = run("--until", UNTIL, "7");
+  expect(out).not.toContain("PRIVATE-COMMAND-TEXT");
+  expect(out).not.toContain("PRIVATE-SUMMARY-TEXT");
+});
+
 test("an empty home prints zeros, and a bad argument exits 64 with the usage", () => {
   expect(report("--until", UNTIL).total).toEqual({ operatorMessages: 0, corrections: 0, toolResults: 0, refusals: 0, correctionsPer100: 0, refusalsPer100: 0 });
   for (const args of [["triggers"], ["--until", "soon"], ["7", "8"], ["0"]]) {
