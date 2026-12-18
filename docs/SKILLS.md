@@ -85,9 +85,9 @@ Use `security-review` for authentication, user input, a webhook or a new depende
 - `worktrunk:*` covers the `wt` command.
 - `cloudflare:*` covers Cloudflare products.
 - `dossier:close` and `dossier:ship` end a dossier.
-- `emil:*` covers web and mobile UI design, motion and Swift. Only the operator can start `ask-emil`, `review-animations`, `prototype`, `pick-ui-library` and `learn-taste`.
-- `taste-skill:*` covers the visual design and copy of pages and sites. It is installed and off until its Stop hook test passes.
+- `emil:*` covers UI work and Swift, except the visual design and copy of a page or site. Only the operator can start `ask-emil`, `review-animations`, `prototype`, `pick-ui-library` and `learn-taste`.
+- `taste-skill:*` covers the visual design and copy of pages and sites. After you load the design skill, its Stop hook stays for the rest of the session. The hook checks a build only in a folder, or one or two folders below it, that holds `.taste-skill/build.json` or an open `.taste-skill/gate.json`.
 
-For UI work, load the narrow `emil:*` skill for the task. If no narrow skill fits, load `emil:emil-design-eng`. The operator can run `/emil:ask-emil` for a recommendation.
+For UI work, such as components, dashboards, motion, layout shift, mobile, stress tests and research, load the narrow `emil:*` skill for the task. If no narrow skill fits, load `emil:emil-design-eng`. It is the one driver for the look of a component or dashboard. For the visual design of a whole page or site, load `taste-skill:design-taste-frontend`. For its copy, load `taste-skill:taste-copywriting`. The operator can run `/emil:ask-emil` for a recommendation.
 
 If no recipe applies, do the work.
