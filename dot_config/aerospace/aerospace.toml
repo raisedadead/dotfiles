@@ -131,7 +131,15 @@ if = 'test %{app-bundle-id} ~= "apple\.mobilesms"'
 run = ['layout floating', 'move-node-to-workspace 1']
 
 [[on-window-detected]]
-if = 'test %{app-bundle-id} ~= "ghostty|superlogical\.rex|dev\.zed|apple\.dt\.xcode"'
+if = 'test %{app-bundle-id} ~= "dev\.zed"'
+run = [
+  'layout floating',
+  'move-node-to-workspace 2',
+  'exec-and-forget /opt/homebrew/bin/aeroplace center',
+]
+
+[[on-window-detected]]
+if = 'test %{app-bundle-id} ~= "ghostty|superlogical\.rex|citrolabs\.ego|apple\.dt\.xcode"'
 run = ['move-node-to-workspace 2', 'layout --workspace 2 --root h_tiles']
 
 [[on-window-detected]]
