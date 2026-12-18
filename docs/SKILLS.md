@@ -86,6 +86,7 @@ Use `security-review` for authentication, user input, a webhook or a new depende
 - `cloudflare:*` covers Cloudflare products.
 - `dossier:close` and `dossier:ship` end a dossier.
 - `emil:*` covers web and mobile UI design, motion and Swift. Only the operator can start `ask-emil`, `review-animations`, `prototype`, `pick-ui-library` and `learn-taste`.
+- `taste-skill:*` covers the visual design and copy of pages and sites. It is installed and off until its Stop hook test passes.
 
 For UI work, load the narrow `emil:*` skill for the task. If no narrow skill fits, load `emil:emil-design-eng`. The operator can run `/emil:ask-emil` for a recommendation.
 
