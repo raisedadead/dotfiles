@@ -111,6 +111,24 @@ home apply ~/.omp/agent/config.yml
 
 Removing a key from the manifest stops managing it; it does not remove the live key. Reset a supported key in OMP if you want the default back. Omit credentials, setup and consent flags, model routing, and other machine-local settings. Sign in separately on each machine.
 
+### Long runs
+
+Use `/goal` for a project with a finish line. For example:
+
+```text
+/goal Load the project's open tasks into /todo. Complete and verify each ready, authorized task. Update the project tracker after each result. Skip blocked items. When nothing else is ready, report the next decision and stop.
+```
+
+Keep the project tracker authoritative. `/todo` belongs to the session; a fresh session needs to load the tracker again. The managed preferences make OMP create a todo list on the first message. They also keep the reminders coming on long runs, at gaps that double each time. A small model checks for premature text-only stops. The preferences don't start a goal or grant access.
+
+Use `/loop` instead for a repeatable check. Give it a cap and a read-only stop condition. For example, in a project with a `test` script:
+
+```text
+/loop 5 --until 'npm test' Fix the next failing test without weakening coverage.
+```
+
+A bare `/loop` turns an active loop off. Don't loop on an approval, deployment or device command. Use an isolated environment without live credentials for unattended runs.
+
 ## Which command?
 
 ```mermaid
