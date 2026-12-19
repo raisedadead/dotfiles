@@ -1,6 +1,6 @@
 # Skill composition
 
-This document gives the order in which skills compose. The kernel holds the precedence rules.
+This document gives the order in which skills compose. The shared page `~/.agents/CORE.md` holds the rule that one skill leads.
 
 A task has one driver. Every other skill is a reference: it gives a rubric that you read and apply. Do not use two drivers on one task.
 
@@ -16,7 +16,7 @@ flowchart TD
     K -->|"Check a claim, write a report"| C["research-report, dossier:verify,<br/>html-report, skill-smith"]
     K -->|"Harden a boundary"| H["security-review"]
     K -->|"No recipe applies"| N["Do the work"]
-    B --> B1["whetstone:anti-slop inside the driver's job<br/>(only when the kernel's anti-slop line names the change)"]
+    B --> B1["whetstone:anti-slop inside the driver's job<br/>(only on a JavaScript or TypeScript change)"]
     B --> B2["one whetstone:reviewer before push, every change"]
 ```
 
@@ -36,7 +36,9 @@ flowchart TD
 - `cmd-watch-pane` watches a tmux or Rex pane.
 - `cmd-audit-scratchpad` proposes a cleanup of `.scratchpad/`.
 - `cmd-ghsa` drafts a freeCodeCamp security advisory.
-- `rig-plan` writes a plan and gets it checked. In a repo with `.scratchpad/dossier/`, `dossier:plan` drives the plan.
+- `rig-plan` writes a plan and gets it checked. For large work in a repo with `.scratchpad/dossier/`, `dossier:plan` drives the plan.
+- `rig-cards` holds the command rules for a Run card and a card for a PR to merge.
+- `rig-tailnet` holds the route to the work hosts and clusters.
 - `rig-secrets` holds the steps for a 1Password item. Read it before the first `op` call.
 - `rig-chezmoi` changes or repairs a chezmoi-managed file.
 - `rig-docs` writes a manual in ASD-STE100.
@@ -49,7 +51,7 @@ flowchart TD
 ## Change behaviour
 
 1. `whetstone:tdd-cycle` drives. In a live dossier, `dossier:build` drives.
-1. On a change that the kernel's anti-slop line names, `whetstone:anti-slop` runs inside the job of the skill that drives.
+1. On a JavaScript or TypeScript change, `whetstone:anti-slop` runs inside the job of the skill that drives.
 1. Run one `whetstone:reviewer` before the push. Run `/code-review` when the operator asks.
 
 ## Change a design

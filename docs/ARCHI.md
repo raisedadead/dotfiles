@@ -271,7 +271,7 @@ Frontmatter: `disallowed-tools` removes a tool. `allowed-tools` is advisory and 
 
 ### Project instructions
 
-Claude Code reads `CLAUDE.md` and does not read `AGENTS.md`. In this repository, `CLAUDE.md` is a symlink that holds `AGENTS.md`. A global kernel is not a project file.
+Claude Code reads `AGENTS.md` only when no `CLAUDE.md` is in the folder or above it. In this repository, `CLAUDE.md` is a symlink that holds `AGENTS.md`. A global kernel is not a project file.
 
 ### Shared agent pages
 
