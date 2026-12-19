@@ -45,7 +45,7 @@ tests
 {{- if or (ne .chezmoi.os "darwin") (not (stat (joinPath .chezmoi.sourceDir "dot_omp/private_agent/.config.managed.yml"))) }}
 .omp
 {{- end }}
-{{- if not (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md")) }}
+{{- if not (and (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath .chezmoi.sourceDir "dot_claude/shared/CORE.md"))) }}
 .pi
 {{- end }}
 {{- if ne .chezmoi.os "darwin" }}
@@ -63,7 +63,6 @@ Library
 {{- end }}
 {{- if ne .chezmoi.hostname "mrugesh-mbp" }}
 .claude/rules/36-host-tools.md
-.pi/agent/rules/36-host-tools.md
 {{- end }}
 {{- if and (ne .chezmoi.os "darwin") (not (stat (joinPath .chezmoi.homeDir ".config/chezmoi/age-identity.txt"))) }}
 .config/1Password/ssh/agent.toml

@@ -382,7 +382,7 @@ The source does not own model routing, credentials, first-run or consent state, 
 
 ## Pi
 
-The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `APPEND_SYSTEM.md`, `mcp.json`, `agents/`, `extensions/`, `rules/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions.
+The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `mcp.json`, `agents/`, `extensions/`, `rules/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions. `agent/AGENTS.md.tmpl` puts the text of `CORE.md` and `HABITS.md` from `dot_claude/shared/` above Pi's own lines, because Pi has no import.
 
 [.chezmoiignore](../.chezmoiignore) allows only those paths. The source does not own `auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, `bin/`, `npm/`, `install/`, `pi-web-access/` or `skills/`: they hold credentials, caches and installed state. Capture a changed file with `chezmoi add`, commit in `dot_pi/`, then bump the gitlink (see [Private submodules](#private-submodules)).
 

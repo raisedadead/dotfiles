@@ -32,3 +32,5 @@
 .config/rex/handoff.lua
 .config/rex/bin/rex-handoff
 .config/linode-cli
+.pi/agent/APPEND_SYSTEM.md
+.pi/agent/rules/36-host-tools.md
