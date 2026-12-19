@@ -34,3 +34,4 @@
 .config/linode-cli
 .pi/agent/APPEND_SYSTEM.md
 .pi/agent/rules/36-host-tools.md
+.pi/agent/extensions/lib/jev.ts
