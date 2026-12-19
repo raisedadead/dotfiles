@@ -233,6 +233,7 @@ Claude Code is the only agent rig. It owns its kernel and its runtime. The opera
 | [dot_claude/.settings.managed.json](../dot_claude/.settings.managed.json)           | Hook wiring, plugins, MCP declarations, settings                             |
 | [mods/rig](../dot_claude/mods/rig/), [RIG.md](../dot_claude/RIG.md)                 | Rig mod: hooks, gates, guard, write approval, checks, open items, statusline |
 | [dot_claude/CLAUDE.md](../dot_claude/CLAUDE.md), [rules](../dot_claude/rules/)      | Kernel and path-scoped instructions                                          |
+| [shared](../dot_claude/shared/)                                                     | The pages that more than one agent uses                                      |
 | [skills](../dot_claude/skills/)                                                     | Reusable work; the helper agents ship in the whetstone plugin                |
 | [rtk config.toml](../Library/private_Application%20Support/private_rtk/config.toml) | RTK filters and hook exclusions; `git`, `rg` and `grep` are excluded         |
 
@@ -271,6 +272,16 @@ Frontmatter: `disallowed-tools` removes a tool. `allowed-tools` is advisory and 
 ### Project instructions
 
 Claude Code reads `CLAUDE.md` and does not read `AGENTS.md`. In this repository, `CLAUDE.md` is a symlink that holds `AGENTS.md`. A global kernel is not a project file.
+
+### Shared agent pages
+
+`dot_agents/` links three pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
+
+- `CORE.md`: the rules that every agent can import.
+- `HABITS.md`: the work habits for Claude Code and Pi.
+- `JOB.md`: the job steps that `rig-worktree` prints.
+
+Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
 ### Workspace
 
@@ -355,7 +366,7 @@ Check: [G1](MAINTENANCE.md#g1-rig-metrics).
 Six bun scripts in `~/.bin` do the mechanical steps of a job. Each prints its result on the first line, except maint-check, which prints one line per check. Exit 0 is done, 1 is a failure with a one-line reason, 2 needs the operator, and 3 still waits.
 
 - [ci-wait](../exact_dot_bin/executable_ci-wait) waits for the CI runs of a pushed commit. The session starts it with `run_in_background`.
-- [rig-worktree](../exact_dot_bin/executable_rig-worktree) names and makes the worktree of a job from the session ID.
+- [rig-worktree](../exact_dot_bin/executable_rig-worktree) names and makes the worktree of a job from the session ID. Below the path, it prints the job steps from `~/.agents/JOB.md` when that file exists.
 - [rig-verify](../exact_dot_bin/executable_rig-verify) runs the M4 chain of the rig mod.
 - [maint-check](../exact_dot_bin/executable_maint-check) `[<base>]` selects checks from the paths changed since `<base>` (default `main`), including those inside a submodule, by the `Paths` column of the first table of [MAINTENANCE.md](MAINTENANCE.md). It runs S1, S2, T1, T2, M2, G1, G2 and the backticked commands, and prints each other check or prose step as `BY HAND`. Exit 1 when a check fails.
 - [chezmoi-preview](../exact_dot_bin/executable_chezmoi-preview) `<target>...` prints the source path, status and diff of each target, and never applies. It skips the diff when a source under the target is private or encrypted, and hides it when the rig's `secretPath` test matches a path in it or does not load. Exit 0 when all are clean, 1 for a change or an unmanaged target, 2 on a chezmoi error.

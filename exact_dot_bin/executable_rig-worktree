@@ -47,8 +47,13 @@ const submoduleBase = (): string | undefined => {
   return exec(["git", "config", "--file", `${parent}/.gitmodules`, "--get", `submodule.${module}.branch`]).out || undefined;
 };
 
+const done = async (path: string) => {
+  const steps = Bun.file(`${process.env.HOME}/.agents/JOB.md`);
+  finish(0, (await steps.exists()) ? `${path}\n\n${(await steps.text()).trimEnd()}` : path);
+};
+
 const existing = treeOf(name);
-if (existing) finish(0, existing);
+if (existing) await done(existing);
 
 const hasBranch = git("show-ref", "--verify", "--quiet", `refs/heads/${name}`).code === 0;
 const base = flags["--base"] || submoduleBase();
@@ -59,4 +64,4 @@ if (switched.code !== 0) finish(1, `wt: ${(switched.err || switched.out || `exit
 
 const made = treeOf(name);
 if (!made) finish(1, `wt made no worktree for ${name}`);
-finish(0, made!);
+await done(made!);

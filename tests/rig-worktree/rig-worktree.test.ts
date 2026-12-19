@@ -113,6 +113,27 @@ test("a branch with no worktree gets a worktree, not a new branch", () => {
   expect(out.trim()).toBe(tree(NAME));
 });
 
+test("the job steps page prints below the path, for a new, a reused and a checked-out branch", () => {
+  mkdirSync(join(root, ".agents"));
+  writeFileSync(join(root, ".agents/JOB.md"), "Job steps:\n- Review.\n");
+  const steps = "Job steps:\n- Review.\n";
+  expect(run(["feat", "land"]).out).toBe(`${tree(NAME)}\n\n${steps}`);
+  expect(run(["feat", "land"]).out).toBe(`${tree(NAME)}\n\n${steps}`);
+  git(repo, "branch", "fix/cc-abc123-old");
+  const old = run(["fix", "old"]);
+  expect(old.code).toBe(0);
+  expect(old.out).toBe(`${tree("fix/cc-abc123-old")}\n\n${steps}`);
+});
+
+test("a failure prints no job steps", () => {
+  mkdirSync(join(root, ".agents"));
+  writeFileSync(join(root, ".agents/JOB.md"), "Job steps:\n");
+  writeFileSync(join(stub, "wt-fail"), "");
+  const { code, out } = run(["feat", "land"]);
+  expect(code).toBe(1);
+  expect(out).not.toContain("Job steps");
+});
+
 test("no CLAUDE_CODE_SESSION_ID exits 1", () => {
   const { code, out } = run(["feat", "land"], {});
   expect(code).toBe(1);
