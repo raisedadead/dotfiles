@@ -44,3 +44,6 @@ enabled = true
 # https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/
 # https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/
 redact_patterns = ['(?<secret>cf(?:k|ut|at|ast)_[A-Za-z0-9]{40,}|cfoat_[A-Za-z0-9._-]{20,})']
+
+[mcp]
+feedback = false
