@@ -1,4 +1,6 @@
 #!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { statSync } from "node:fs";
+
 type Run = {
   databaseId: number;
   name: string;
@@ -37,16 +39,53 @@ const exec = (argv: string[], cwd: string) => {
 
 const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
 
-const [dir = process.cwd(), ref = "HEAD"] = process.argv.slice(2);
+const USAGE = [
+  "usage: ci-wait [<repo dir>] [<ref>]",
+  "       ci-wait [<repo dir>] --run <id>[,<id>...]",
+  "",
+  "Waits for the push and pull_request runs of a pushed commit, or with --run",
+  "for exactly the given runs of the origin repo, whatever their event.",
+  "",
+  "Result words: OK, NONE, FAIL, NETWORK, APPROVE, GH, RUNNING",
+  "Exit codes:",
+  "  0  OK or NONE",
+  "  1  FAIL or NETWORK, or a usage error",
+  "  2  GH: a gh call failed",
+  "  3  RUNNING: still going at the time limit",
+  "  4  APPROVE: a run waits for an approval",
+];
+
+const args = process.argv.slice(2);
+if (args.includes("--help") || args.includes("-h")) finish(0, USAGE);
+
+const positional: string[] = [];
+let runArg: string | undefined;
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--run") {
+    if (runArg !== undefined) finish(1, ["--run given twice; use one comma-separated list"]);
+    runArg = args[++i] ?? "";
+  } else if (args[i].startsWith("-")) finish(1, [`unknown option: ${args[i]}; try ci-wait --help`]);
+  else positional.push(args[i]);
+}
+const most = runArg === undefined ? 2 : 1;
+if (positional.length > most) finish(1, [`too many arguments: ${positional.slice(most).join(" ")}; try ci-wait --help`]);
+const [dir = process.cwd(), ref = "HEAD"] = positional;
+if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) finish(1, [`no such folder: ${dir}`]);
+
+const runIds = runArg === undefined ? undefined : runArg.split(",");
+if (runIds && !runIds.every(id => /^\d+$/.test(id))) finish(1, [`--run needs run IDs of digits, separated by commas: ${runArg}`]);
 
 const git = (...args: string[]) => exec(["git", "-C", dir, ...args], dir);
 
-const resolved = git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
-if (resolved.code !== 0) finish(1, [`not a commit: ${ref}`]);
-const sha = resolved.out.trim();
+let sha = "";
+if (!runIds) {
+  const resolved = git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
+  if (resolved.code !== 0) finish(1, [`not a commit: ${ref}`]);
+  sha = resolved.out.trim();
 
-const remote = git("branch", "-r", "--contains", sha);
-if (remote.code !== 0 || !remote.out.trim()) finish(1, [`not pushed: ${sha}`]);
+  const remote = git("branch", "-r", "--contains", sha);
+  if (remote.code !== 0 || !remote.out.trim()) finish(1, [`not pushed: ${sha}`]);
+}
 
 const url = git("remote", "get-url", "origin").out.trim();
 const origin = REMOTE.exec(url)?.[1];
@@ -62,7 +101,7 @@ const gh = (...args: string[]): unknown => {
   }
 };
 
-const { parent } = (gh("repo", "view", origin!, "--json", "parent") ?? {}) as { parent?: { name: string; owner: { login: string } } | null };
+const { parent } = ((runIds ? null : gh("repo", "view", origin!, "--json", "parent")) ?? {}) as { parent?: { name: string; owner: { login: string } } | null };
 const repos = parent ? [origin!, `${parent.owner.login}/${parent.name}`] : [origin!];
 
 const newer = (old: Run, other: Run): boolean => other.createdAt > old.createdAt || (other.createdAt === old.createdAt && other.databaseId > old.databaseId);
@@ -78,19 +117,25 @@ const failLine = (run: Run): string => {
   return `FAIL: ${run.name} ${run.url}`;
 };
 
-const start = Date.now();
-for (;;) {
+const byId = (ids: string[]): Run[] => ids.map(id => ({ ...(gh("run", "view", id, "-R", origin!, "--json", FIELDS) as Run), repo: origin! }));
+
+const byCommit = (): Run[] => {
   const listed = repos.flatMap(repo =>
     ((gh("run", "list", "-R", repo, "--commit", sha, "--limit", "100", "--json", FIELDS) ?? []) as Run[]).map(run => ({ ...run, repo })),
   );
   const pushed = listed.filter(run => EVENTS.has(run.event));
-  const runs = pushed.filter(run => run.conclusion !== "cancelled" || !replaced(run, pushed));
+  return pushed.filter(run => run.conclusion !== "cancelled" || !replaced(run, pushed));
+};
+
+const start = Date.now();
+for (;;) {
+  const runs = runIds ? byId(runIds) : byCommit();
 
   const waiting = runs.filter(held);
-  if (waiting.length) finish(2, waiting.map(run => `APPROVE: ${run.url}`));
+  if (waiting.length) finish(4, waiting.map(run => `APPROVE: ${run.url}`));
 
   const waited = Date.now() - start;
-  if (waited >= APPEAR) {
+  if (runIds || waited >= APPEAR) {
     if (!runs.length) finish(0, [`NONE: no runs for ${sha}`]);
     if (runs.every(run => run.status === "completed")) {
       const failed = runs.filter(run => !GREEN.has(run.conclusion));

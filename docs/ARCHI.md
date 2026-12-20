@@ -363,9 +363,9 @@ Check: [G1](MAINTENANCE.md#g1-rig-metrics).
 
 ### Job scripts
 
-Six bun scripts in `~/.bin` do the mechanical steps of a job. Each prints its result on the first line, except maint-check, which prints one line per check. Exit 0 is done, 1 is a failure with a one-line reason, 2 needs the operator, and 3 still waits.
+Six bun scripts in `~/.bin` do the mechanical steps of a job. Each prints its result on the first line, except maint-check, which prints one line per check. Exit 0 is done, 1 is a failure with a one-line reason, 2 needs the operator, and 3 still waits. ci-wait is the exception: it exits 4 for a run that waits for an approval, and 2 only for a failed `gh` call.
 
-- [ci-wait](../exact_dot_bin/executable_ci-wait) waits for the CI runs of a pushed commit. The session starts it with `run_in_background`.
+- [ci-wait](../exact_dot_bin/executable_ci-wait) waits for the CI runs of a pushed commit, or with `--run <id>[,<id>...]` for exactly those runs of the origin repo, whatever their event. `--help` prints the usage. The session starts it with `run_in_background`.
 - [rig-worktree](../exact_dot_bin/executable_rig-worktree) names and makes the worktree of a job from the session ID. Below the path, it prints the job steps from `~/.agents/JOB.md` when that file exists.
 - [rig-verify](../exact_dot_bin/executable_rig-verify) runs the M4 chain of the rig mod.
 - [maint-check](../exact_dot_bin/executable_maint-check) `[<base>]` selects checks from the paths changed since `<base>` (default `main`), including those inside a submodule, by the `Paths` column of the first table of [MAINTENANCE.md](MAINTENANCE.md). It runs S1, S2, T1, T2, M2, G1, G2 and the backticked commands, and prints each other check or prose step as `BY HAND`. Exit 1 when a check fails.
@@ -380,8 +380,8 @@ Homebrew owns the `omp` binary. The private `dot_omp/private_agent/.config.manag
 
 The same private source deploys `mcp.json`, `extensions/atuin.ts`, and `extensions/todo-reminder.ts`, which hides incomplete-todo reminders in the transcript without changing the agent's reminders or the `/todo` panel. It also deploys `supervisor.md` and `extensions/supervisor.ts`: the prompt and tool guard for interactive main sessions, not headless runs. The guard also limits the tools of the `verify`, `luna` and `terra` workers. Four files under `agents/` set worker roles and defaults:
 
-| Target      | Role                                     | Model default                    |
-| ----------- | ---------------------------------------- | -------------------------------- |
+| Target      | Role                                     | Model default                     |
+| ----------- | ---------------------------------------- | --------------------------------- |
 | `sol.md`    | Targeted confirmation, edits, and checks | `openai-codex/gpt-6.2-sol:medium` |
 | `verify.md` | Independent read-only review             | `openai-codex/gpt-6.3-astra:high` |
 | `luna.md`   | Public link discovery                    | `openai-codex/gpt-6-luna:low`     |

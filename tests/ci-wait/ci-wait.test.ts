@@ -24,6 +24,14 @@ case "$1 $2" in
     elif [ -f "$STUB/runs.$key.json" ]; then cat "$STUB/runs.$key.json"
     else echo "[]"; fi ;;
   "run view")
+    case "$*" in *--json*)
+      key="$3"
+      n=$(cat "$STUB/v.$key" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB/v.$key"
+      if [ -f "$STUB/view.$key.$n.json" ]; then cat "$STUB/view.$key.$n.json"
+      elif [ -f "$STUB/view.$key.json" ]; then cat "$STUB/view.$key.json"
+      else echo "could not find any workflow run" >&2; exit 1; fi
+      exit 0 ;;
+    esac
     if [ -f "$STUB/log.$3" ]; then cat "$STUB/log.$3"; else echo "log not found" >&2; exit 1; fi ;;
   *) echo "unknown gh call: $*" >&2; exit 1 ;;
 esac
@@ -133,19 +141,19 @@ test("a sha that does not resolve exits 1", () => {
   expect(out).toStartWith("not a commit: deadbeef");
 });
 
-test("a run that waits for an approval exits 2 with its url, before the first-run window ends", () => {
+test("a run that waits for an approval exits 4 with its url, before the first-run window ends", () => {
   const held = ghRun({ status: "waiting", conclusion: "" });
   runs(ORIGIN, [ghRun({ status: "in_progress", conclusion: "" }), held]);
   const { code, out } = run([], { CI_WAIT_APPEAR_MS: "60000" });
-  expect(code).toBe(2);
+  expect(code).toBe(4);
   expect(out).toStartWith(`APPROVE: ${held.url}`);
 });
 
-test("a completed run with conclusion action_required exits 2", () => {
+test("a completed run with conclusion action_required exits 4", () => {
   const held = ghRun({ conclusion: "action_required" });
   runs(ORIGIN, [held]);
   const { code, out } = run();
-  expect(code).toBe(2);
+  expect(code).toBe(4);
   expect(out).toStartWith(`APPROVE: ${held.url}`);
 });
 
@@ -259,4 +267,134 @@ test("no verdict before the first-run window ends: a slow workflow that shows la
   const { code, out } = run([], { CI_WAIT_APPEAR_MS: "40" });
   expect(code).toBe(1);
   expect(out).toStartWith(`FAIL: ${late.name}`);
+});
+
+for (const flag of ["--help", "-h"]) {
+  test(`${flag} prints the usage, the result words and the exit codes, and exits 0`, () => {
+    const { code, out } = run([flag]);
+    expect(code).toBe(0);
+    expect(out).toContain("usage: ci-wait");
+    expect(out).toContain("--run");
+    for (const word of ["OK", "NONE", "FAIL", "NETWORK", "APPROVE", "GH", "RUNNING"]) expect(out).toContain(word);
+    for (const exit of ["0", "1", "2", "3", "4"]) expect(out).toMatch(new RegExp(`^\\s*${exit}\\s`, "m"));
+  });
+}
+
+test("an unknown option exits 1 with one line and no stack trace", () => {
+  const { code, out, err } = run(["--bogus"]);
+  expect(code).toBe(1);
+  expect(out.trim().split("\n")).toHaveLength(1);
+  expect(out).toContain("--bogus");
+  expect(err).toBe("");
+});
+
+test("a folder that does not exist exits 1 with one line and no stack trace", () => {
+  const { code, out, err } = run([join(root, "nope")]);
+  expect(code).toBe(1);
+  expect(out.trim().split("\n")).toHaveLength(1);
+  expect(out).toContain("nope");
+  expect(err).toBe("");
+});
+
+const view = (run: { databaseId: number }, call?: number) => put(`view.${run.databaseId}${call ? `.${call}` : ""}.json`, run);
+
+test("--run watches the given runs whatever their event and ignores the commit", () => {
+  const deploy = ghRun({ event: "workflow_dispatch" });
+  const other = ghRun({ event: "workflow_dispatch" });
+  view(deploy);
+  view(other);
+  git("update-ref", "-d", "refs/remotes/origin/main");
+  const { code, out } = run(["--run", `${deploy.databaseId},${other.databaseId}`]);
+  expect(code).toBe(0);
+  expect(out).toStartWith("OK: 2 runs");
+  const log = calls();
+  expect(log).toContain(`run view ${deploy.databaseId} -R ${ORIGIN} --json`);
+  expect(log).not.toContain("run list");
+  expect(log).not.toContain("repo view");
+});
+
+test("--run waits for a run that is still going, then reads its conclusion", () => {
+  const going = ghRun({ event: "workflow_dispatch", status: "in_progress", conclusion: "" });
+  view(going, 1);
+  view(going, 2);
+  put(`view.${going.databaseId}.json`, { ...going, status: "completed", conclusion: "failure" });
+  put(`log.${going.databaseId}`, "boom\n");
+  const { code, out } = run(["--run", String(going.databaseId)], { CI_WAIT_APPEAR_MS: "60000", CI_WAIT_LIMIT_MS: "2000" });
+  expect(code).toBe(1);
+  expect(out).toStartWith(`FAIL: ${going.name} ${going.url}`);
+});
+
+test("--run with a run that waits for an approval exits 4", () => {
+  const held = ghRun({ event: "workflow_dispatch", status: "waiting", conclusion: "" });
+  view(held);
+  const { code, out } = run(["--run", String(held.databaseId)]);
+  expect(code).toBe(4);
+  expect(out).toStartWith(`APPROVE: ${held.url}`);
+});
+
+test("--run counts a cancelled run as failed", () => {
+  const cancelled = ghRun({ event: "workflow_dispatch", conclusion: "cancelled" });
+  view(cancelled);
+  const { code, out } = run(["--run", String(cancelled.databaseId)]);
+  expect(code).toBe(1);
+  expect(out).toStartWith(`FAIL: ${cancelled.name}`);
+});
+
+test("--run names a network failure with its rerun command", () => {
+  const failed = ghRun({ event: "workflow_dispatch", conclusion: "failure" });
+  view(failed);
+  put(`log.${failed.databaseId}`, "Error: read ECONNRESET\n");
+  const { code, out } = run(["--run", String(failed.databaseId)]);
+  expect(code).toBe(1);
+  expect(out).toStartWith(`NETWORK: ${failed.name} ${failed.url}; rerun once: gh run rerun ${failed.databaseId} -R ${ORIGIN} --failed`);
+});
+
+test("--run past the time limit exits 3 with the names of the runs still going", () => {
+  const going = ghRun({ name: "deploy", event: "workflow_dispatch", status: "in_progress", conclusion: "" });
+  view(going);
+  const { code, out } = run(["--run", String(going.databaseId)], { CI_WAIT_LIMIT_MS: "50" });
+  expect(code).toBe(3);
+  expect(out).toStartWith("RUNNING: deploy");
+});
+
+test("--run with a failed gh call exits 2", () => {
+  const { code, out } = run(["--run", "12345"]);
+  expect(code).toBe(2);
+  expect(out).toStartWith("GH:");
+});
+
+for (const bad of ["abc", "12,x", "12,,13", "", "1 2"]) {
+  test(`--run with the value ${JSON.stringify(bad)} exits 1 and calls no gh`, () => {
+    const { code, out } = run(["--run", bad]);
+    expect(code).toBe(1);
+    expect(out.trim().split("\n")).toHaveLength(1);
+    expect(() => calls()).toThrow();
+  });
+}
+
+test("--run with no value exits 1", () => {
+  const { code, out } = run(["--run"]);
+  expect(code).toBe(1);
+  expect(out).toContain("--run");
+});
+
+test("--run with a second positional exits 1 with one line", () => {
+  const { code, out } = run([repo, "--run", "12", "13"]);
+  expect(code).toBe(1);
+  expect(out.trim().split("\n")).toHaveLength(1);
+  expect(() => calls()).toThrow();
+});
+
+test("a third positional without --run exits 1 with one line", () => {
+  const { code, out } = run([repo, "HEAD", "extra"]);
+  expect(code).toBe(1);
+  expect(out.trim().split("\n")).toHaveLength(1);
+  expect(out).toContain("extra");
+});
+
+test("a repeated --run exits 1 with one line", () => {
+  const { code, out } = run(["--run", "12", "--run", "13"]);
+  expect(code).toBe(1);
+  expect(out.trim().split("\n")).toHaveLength(1);
+  expect(() => calls()).toThrow();
 });
