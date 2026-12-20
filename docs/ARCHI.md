@@ -389,6 +389,10 @@ The same private source deploys `mcp.json`, `extensions/atuin.ts`, and `extensio
 
 Native `~/.omp/agent/RULES.md` gives main sessions and workers the shared [workspace rules](#workspace) for `.scratchpad/`.
 
+A project `.omp/agents` definition can shadow a same-named user worker. The table shows configured defaults, not the model or thinking level a run actually used. [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) checks both.
+
+For long runs, the register owns cross-session work and decisions; native `todo` owns a session-branch checklist. Its single active marker is focus, not the number of jobs running. Native `task` dispatch and its concurrency limit govern actual background execution, not todo order or a declared batch. Neither the restored checklist nor background results are a durable dependency scheduler, an approval record or proof an interrupted action took effect. See [long runs](README.md#long-runs) for the handoff procedure.
+
 Worker defaults do not configure global model routing or sign in to a provider. Global routing, credentials, first-run or consent state, sessions, and installed plugins stay local. Neither `.omp` nor `agent` is an exact directory. `~/.agents/skills/rex/SKILL.md`, the Rex stub that `rex skill setup --agent pi` writes and that Pi, Codex and OpenCode read, is a link to `~/.claude/skills/rex/SKILL.md` (`dot_agents/skills/rex/symlink_SKILL.md`), so the doctor's refresh of the Claude copy covers it. See [daily use](README.md#oh-my-pi) for the capture loop and safe activation.
 
 ## Pi

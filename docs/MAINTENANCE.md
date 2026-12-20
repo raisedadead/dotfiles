@@ -92,6 +92,8 @@ managed=$(yq -o=json '.' dot_omp/private_agent/.config.managed.yml) &&
 
 Expected: `OK: managed OMP keys`. On failure, the command prints only the unsupported key names. When changing managed settings or the merge template, preview a fresh and an existing target in a disposable destination. The fresh config contains only managed keys. The existing config retains unrelated keys, including siblings of managed keys.
 
+Before recommending a sign-in or model picker change, run `omp config get disabledProviders` and `omp config get enabledModels` in the intended profile and project. Check that both effective settings permit the provider and model; a hidden model does not by itself indicate missing credentials.
+
 Start `omp --no-session` in a trusted folder. Check the default model, prompt, and terminal scrollback. Oh My Pi uses Alt+L to redraw when the terminal passes it through. Rex uses Alt+L to move pane focus; that binding is not an Oh My Pi failure. Check the Advisor is off and incomplete-todo reminders are hidden in the transcript, not removed from the agent or the `/todo` panel. Check plugins and MCP only when their configuration changes. To check a local model or sign-in change with a short prompt, use no private context and obtain approval for the provider call first.
 
 ### O2: Oh My Pi supervisor and workers
