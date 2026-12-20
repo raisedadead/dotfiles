@@ -15,7 +15,7 @@
 | Desktop    | [AeroSpace](https://github.com/nikitabobko/AeroSpace), [SketchyBar](https://felixkratz.github.io/SketchyBar)                         |
 | Agent      | [Claude Code](https://claude.com/claude-code), [Oh My Pi](https://omp.sh/), [Pi](docs/ARCHI.md#pi)                                   |
 
-This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. Claude Code has the [agent rig](docs/ARCHI.md#claude-code); [Oh My Pi](docs/ARCHI.md#oh-my-pi) tracks selected preferences and shared workspace rules; [Pi](docs/ARCHI.md#pi) tracks its agent configuration.
+This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. Claude Code has the [agent rig](docs/ARCHI.md#claude-code); [Oh My Pi](docs/ARCHI.md#oh-my-pi) tracks the interactive supervisor and guards, worker definitions, MCP configuration, selected preferences and shared workspace rules; [Pi](docs/ARCHI.md#pi) tracks its agent configuration.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
     P --- I["dot_pi/ submodule<br/>private, own branch"]
     C -->|"deploys to"| HC["~/.claude<br/>agent rig"]
     I -->|"deploys to"| HI["~/.pi<br/>agent configuration"]
-    O -->|"deploys to"| HO["~/.omp<br/>selected preferences and workspace rules"]
+    O -->|"deploys to"| HO["~/.omp<br/>supervisor, workers, MCP and preferences"]
 ```
 
 ## Documents

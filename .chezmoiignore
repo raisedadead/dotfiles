@@ -44,6 +44,25 @@ docs
 tests
 {{- if or (ne .chezmoi.os "darwin") (not (stat (joinPath .chezmoi.sourceDir "dot_omp/private_agent/.config.managed.yml"))) }}
 .omp
+{{- else }}
+.omp/*
+!.omp/agent
+.omp/agent/*
+!.omp/agent/RULES.md
+!.omp/agent/config.yml
+!.omp/agent/mcp.json
+!.omp/agent/supervisor.md
+!.omp/agent/agents
+.omp/agent/agents/*
+!.omp/agent/agents/luna.md
+!.omp/agent/agents/sol.md
+!.omp/agent/agents/terra.md
+!.omp/agent/agents/verify.md
+!.omp/agent/extensions
+.omp/agent/extensions/*
+!.omp/agent/extensions/atuin.ts
+!.omp/agent/extensions/supervisor.ts
+!.omp/agent/extensions/todo-reminder.ts
 {{- end }}
 {{- if not (and (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath .chezmoi.sourceDir "dot_claude/shared/CORE.md"))) }}
 .pi

@@ -93,9 +93,9 @@ git -C ~/.dotfiles/dot_claude commit -m "feat(claude): ..."
 
 ## Oh My Pi
 
-The macOS Brewfile installs `omp`. Upgrade it in the normal Homebrew update, or run `brew upgrade can1357/tap/omp` to target it alone. Read the [release notes](https://github.com/can1357/oh-my-pi/releases) before an upgrade and run [O1](MAINTENANCE.md#o1-oh-my-pi-preferences) afterward. Keep binary upgrades separate from plugin or model changes.
+The macOS Brewfile installs `omp`. Upgrade it in the normal Homebrew update, or run `brew upgrade can1357/tap/omp` to target it alone. Read the [release notes](https://github.com/can1357/oh-my-pi/releases) before an upgrade. Afterward, run [O1](MAINTENANCE.md#o1-oh-my-pi-preferences) for preferences and the [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) discovery and guard smoke in a disposable profile. Keep binary upgrades separate from plugin or model changes.
 
-On a fresh machine OMP uses its normal defaults except for the preferences in `dot_omp/private_agent/.config.managed.yml`. chezmoi merges those keys into `~/.omp/agent/config.yml` and leaves other settings in place.
+For settings, OMP uses its normal defaults on a fresh machine except for the preferences in `dot_omp/private_agent/.config.managed.yml`. chezmoi merges those keys into `~/.omp/agent/config.yml` and leaves other settings in place.
 
 ```mermaid
 flowchart LR
@@ -109,41 +109,47 @@ To keep a preference changed in `/settings`, copy just that key and value into `
 home apply ~/.omp/agent/config.yml
 ```
 
-Removing a key from the manifest stops managing it; it does not remove the live key. Reset a supported key in OMP if you want the default back. Keep global model routing, credentials, setup and consent flags local. Sign in separately on each machine.
+Removing a key from the manifest stops managing it; it does not remove the live key. If you want the default back for a key the installed OMP still supports, reset just that key in OMP after removing it from the manifest. Do not replace the live file to retire a preference. Keep global model routing, credentials, setup and consent flags local. Sign in separately on each machine.
 
 ### Supervisor and workers
 
-The private source manages the interactive supervisor and four worker definitions. Apply only the files you intend to change, not the entire profile. For example, to update the supervisor prompt and extension together:
+The private source manages the interactive supervisor prompt and tool guard, four worker definitions, shared workspace rules, the Atuin MCP configuration and lookup extension, and the todo reminder presenter. The supervisor guard applies to interactive main sessions, not headless runs; it also limits tools for the read-only workers. See [ownership and worker roles](ARCHI.md#oh-my-pi). Apply only the files you intend to change, not the entire profile. For example, to update the supervisor prompt and guard together:
 
 ```sh
 home apply ~/.omp/agent/supervisor.md ~/.omp/agent/extensions/supervisor.ts
 ```
 
-For worker changes, name the individual files under `~/.omp/agent/agents/`. Applying files installs them; it does not prove an open session is using them. A bound supervisor reads a prompt edit on the next ordinary user turn. Do not rely on `/reload` or compaction to load a missing guard or replace loaded extension code.
+For worker changes, name the individual files under `~/.omp/agent/agents/`. For MCP changes, name `~/.omp/agent/mcp.json` and apply the lookup extension separately if it changed. Before querying private history, use [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) to verify that the intended local Atuin server wins in the current project and profile.
 
-Never force a restart. If a running session needs a fresh process, checkpoint and hand off any in-flight work first. With operator approval, at an idle boundary with no dependent jobs, active goal or loop, quit normally. From the same folder and profile, run `omp --resume <exact-session-id>` without a prompt. Verify that the intended session resumed and that its guard is active separately from installation; see [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers).
+Applying files installs them; it does not prove an open session is using them. A bound supervisor reads a prompt edit on the next ordinary user turn. Do not rely on `/reload` or compaction to load a missing guard or replace loaded extension code.
+
+Never force a restart or open a second copy. With operator approval, pause the goal, turn off the loop, and drain or hand off dependent jobs before quitting normally. Record owners, next authorized actions and any effects with unknown outcomes. From the same folder and profile, run `omp --resume <exact-session-id>` without a prompt. Do not use `--restore` or `/restart` for this handoff: they can continue interrupted workers or replay an interrupted turn. Before dispatching again, verify the session and its guard ([O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers)), then reconcile the register, restored todos and actual job and target state. If an effect is uncertain, check the same target and input without writing; if still unknown, report it and do not retry.
 
 ### Long runs
 
-Use `/goal` for a supervised project with a finish line. For example:
+Use `/goal` directly for a supervised milestone with observable acceptance criteria. The interactive guard does not let main create a goal on your behalf, as `/guided-goal` expects. For example:
 
 ```text
-/goal Load the project's open tasks into /todo. Complete and verify each ready, authorized task. Update the project tracker after each result. Skip blocked items. When nothing else is ready, report the next decision and stop.
+/goal Deliver the next approved milestone. Read the project register and reconcile current owners and prerequisites. Track only the executable sprint in /todo. Start independent ready work together and record verified results as they land. Complete only when the milestone's acceptance checks pass. If progress on the goal is blocked, pause and report the next authorized step.
 ```
 
-Keep the project tracker authoritative. `/todo` belongs to the session; a fresh session needs to load the tracker again. The managed preferences make OMP create a todo list on the first message. They also keep the reminders coming on long runs, at gaps that double each time. A small model checks for premature text-only stops. The preferences don't start a goal or grant access.
+The project's existing private `OPEN-WORK.md` is the durable register for open work, dependencies, approvals and resume triggers. The session todo is a short checklist for the current sprint: ready or owned work and its within-sprint dependencies, not every open item. Update items by their exact labels at verified transitions. Before replacing a stale list, inspect it (`todo` with `view`) and have the register's authorized owner confirm that deferred, paused and blocked work and its next triggers are preserved. `init` replaces the whole list and resets statuses; if preservation is unconfirmed, leave it intact. A saved session can restore its last todo snapshot on the selected branch; a new session builds a sprint from current evidence, not a copy of the backlog.
 
-Incomplete-todo reminders are hidden in the interactive transcript by default. The separate `/todo` panel and the reminders sent to the agent are unchanged. The Advisor is off.
+Dispatch independent ready work with native `task`, giving each outcome one owner. Reuse an existing owner rather than spawning a duplicate. A batch declaration or spawn receipt is not proof that jobs ran concurrently; check actual job state or overlapping run intervals. A worker result is not verification: check the result and advance only its dependents. Keep other authorized lanes moving when a dependency or approval blocks one lane.
 
-A future time does not wake a session by itself. For a timed check, verify both that the wake reaches the intended session and that the result reaches its intended destination. If either is unverified, arrange a manual resume instead.
+Complete a goal only when its stated gate passes. If no authorized work or owned job can advance it, pause rather than mark it complete, and keep unresolved items open. Report once what passed, what is still running or blocked, whether automatic goal continuation is off, and the exact operator action or event that would unblock it. Use one channel per pending decision or approval; reminders do not renew requests or grant permission. After the operator uses `/goal resume`, recheck readiness before assigning work.
 
-Only the operator enables `/loop`, and only for bounded, read-only observation with a completion gate and a repetition cap. Do not use it for unattended automation, resets or repeated side effects. For example:
+The managed settings leave todo creation to the agent rather than forcing a checklist on the first turn. They allow at most one stop-time reminder per prompt; mid-run nudges remain separate and back off based on successful work-tool results, not elapsed time. The managed presenter hides incomplete-todo reminders in the interactive transcript without removing the agent's reminders or the `/todo` panel. Update verified progress when it happens, not at the end or merely to quiet a reminder. Stop detection is separate from todo, goal mode and the disabled Advisor.
+
+A future time does not wake a session by itself. For timed work, confirm both wake and delivery to the intended destination or name the earliest useful check and arrange a manual resume.
+
+Only the operator enables `/loop`, for attended, bounded, read-only observation. Start with loop mode off and do not use reset mode. For a local status file with a line `complete` as its finish signal:
 
 ```text
-/loop 5 Read the local status report. The gate is a status of complete. Do not modify or rerun anything.
+/loop 5 --until 'grep -qx complete ./status.txt' Read ./status.txt and report material changes only. Do not write or rerun anything.
 ```
 
-At the gate, when the budget is spent, or if another pass would be unsafe, stop work and tell the operator once to stop the loop. A bare `/loop` turns it off.
+The inline prompt runs first. Before each automatic repeat, `--until` stops on exit 0; the count caps automatic repeats, not the initial read. Report the result once at the gate or cap. If another pass would be unsafe, stop work and tell the operator once to disable the loop with bare `/loop`.
 
 ## Which command?
 

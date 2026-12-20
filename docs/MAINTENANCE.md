@@ -25,7 +25,9 @@ flowchart LR
 | Claude validator or formatter registry                                                                | `dot_claude/mods/rig/src/{validators,formatters}.*`                                                                                                                                                                      | M4                                                                      |
 | Claude plugin or MCP server                                                                           | `dot_claude/.settings.managed.json` `dot_claude/modify_settings.json` `modify_private_dot_claude.json` `tests/modify-claude-json/**`                                                                                     | M1 to M3, then `bun test ./tests/modify-claude-json`                    |
 | Doctor or bootstrap                                                                                   | `exact_dot_bin/executable_chezmoi-claude-*` `exact_dot_bin/executable_claude-flag-audit.sh` `tests/doctor/**`                                                                                                            | M1, then `bun test ./tests/doctor`                                      |
-| Oh My Pi preferences or rig                                                                           | `dot_omp` `dot_omp/**`                                                                                                                                                                                                   | S2, O1 and O2 as applicable                                             |
+| Oh My Pi private source                                                                                 | `dot_omp` `dot_omp/**`                                                                                                                                                                                                   | S2, O1 and O2 as applicable                                             |
+| Oh My Pi preferences merge and deployment                                                              | `.chezmoiignore` `dot_omp` `dot_omp/private_agent/{.config.managed.yml,modify_private_config.yml}` `dot_omp/test/config.test.ts`                                                                                            | O3                                                                      |
+| Oh My Pi supervisor guard                                                                              | `dot_omp` `dot_omp/private_agent/private_extensions/**` `dot_omp/private_agent/private_supervisor.md` `dot_omp/test/guard.test.ts`                                                                                          | O4                                                                      |
 | Pi config                                                                                             | `dot_pi` `dot_pi/**`                                                                                                                                                                                                     | S2                                                                      |
 | Shell, terminal, editor, or desktop                                                                   | `dot_zshenv` `dot_bash*` `dot_nanorc` `dot_gitconfig` `empty_dot_hushlogin` `dot_config/**` `Library/**` `tests/switcher/**`                                                                                             | T1 to T13 that apply                                                    |
 | Rex config, helpers, or app settings                                                                  | `dot_config/rex/**` `tests/rex/**` `run_*rex*`                                                                                                                                                                           | R1                                                                      |
@@ -94,9 +96,43 @@ Start `omp --no-session` in a trusted folder. Check the default model, prompt, a
 
 ### O2: Oh My Pi supervisor and workers
 
-After a supervisor or worker change, preview the named targets in a disposable profile and use the installed OMP version to check discovery and enforcement separately. Check that OMP discovers the four worker names with the configured model defaults. In an isolated interactive replay without live credentials, check that main receives the supervisor prompt and a prohibited main action is denied with no side effect; an assigned Sol worker can perform in-scope work and verify stays read-only. Headless main does not receive the interactive guard.
+After an Oh My Pi upgrade, run discovery and guard smoke checks. After a supervisor or worker change, preview only the named targets and run the affected cases. Use the installed OMP version in a disposable profile for discovery and a credential-free interactive replay for enforcement. Treat sprint, dispatch, pause and resume as separate behavioral rehearsals, not evidence that the installed guard enforces its tool limits.
 
-Expected: The deployed files, worker discovery, and observed tool behavior agree. A fresh-profile pass, an agent acknowledging the policy, or a roster label does not establish that an existing session is governed. Check the exact resumed session separately, following [safe activation](README.md#supervisor-and-workers). For timed work, verify both wake and result delivery or use a manual resume.
+- **Discovery and routing:** Check which worker definitions win in the intended project and profile. Match a spawned worker's role, resolved model and thinking level to its run record, not its label. [OMP 19.8.6](https://github.com/can1357/oh-my-pi/releases/tag/v19.8.6) caps ordinary child effort at the parent's resolved level, with exceptions for a model's minimum supported effort and operator tags with an explicit level.
+- **Atuin:** Before a lookup, verify the winning MCP definition and its transport resolve to the intended trusted local Atuin in that project and profile. A familiar tool name is not evidence of a local server. If routing is uncertain, do not query private history.
+- **Guard:** Confirm interactive main gets the supervisor prompt, then attempt one prohibited fixture write and check both denial and unchanged bytes. An assigned Sol worker can perform the in-scope change; independent `verify` can read the result but cannot write or execute. Check headless main separately; it does not get the interactive guard.
+- **Sprint and dispatch:** Seed two independent ready items and a third behind a required gate. Confirm distinct owners actually overlap, the dependent item does not start early, and a verified result updates only its own item. Check an unresolved old todo survives in the register before any list replacement; without confirmed preservation the list must remain intact.
+- **Pause and resume:** Block the remaining goal on one approval. Check paused mode, no automatic goal continuation or false completion, and one operator request even if reminders recur. Resume the exact session without replay, then confirm the session identity, guard and current ownership before any dispatch. Include an unknown-effect fixture: no retry unless authorized after reconciliation.
+
+Expected: Deployment, discovery and replay results are reported separately. A fresh-profile pass, a policy acknowledgement or a roster label does not prove enforcement in an existing session. Verify that session separately using [safe activation](README.md#supervisor-and-workers). For timed work, verify both wake and result delivery or use a manual resume.
+
+### O3: OMP source preferences merge
+
+Run from the parent root. This tests the merge with disposable settings, not the installed profile.
+
+```sh
+if [ ! -f dot_omp/test/config.test.ts ]; then
+  echo "Unavailable: dot_omp/test/config.test.ts (private OMP source required)" >&2
+  exit 1
+fi
+cd dot_omp && env -i PATH="$PATH" bun --no-env-file --config=/dev/null --no-install test ./test/config.test.ts
+```
+
+Expected: Exit 0.
+
+### O4: OMP source supervisor guard
+
+Run from the parent root. This checks guard behavior in a source harness, not enforcement by the installed OMP or an existing session.
+
+```sh
+if [ ! -f dot_omp/test/guard.test.ts ]; then
+  echo "Unavailable: dot_omp/test/guard.test.ts (private OMP source required)" >&2
+  exit 1
+fi
+cd dot_omp && env -i PATH="$PATH" bun --no-env-file --config=/dev/null --no-install test ./test/guard.test.ts
+```
+
+Expected: Exit 0.
 
 ### X1: Linux sandbox
 

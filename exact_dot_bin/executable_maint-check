@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const RUN_IT = new Set(["S1", "S2", "T1", "T2", "M2", "G1", "G2"]);
+const RUN_IT = new Set(["S1", "S2", "T1", "T2", "M2", "G1", "G2", "O3", "O4"]);
 const ID = /^([A-Z]+)(\d+)$/;
 const RANGE = /^([A-Z]+)(\d+)\s+to\s+([A-Z]+)?(\d+)\b(.*)$/;
 const ONE = /^([A-Z]+\d+)\b(.*)$/;
