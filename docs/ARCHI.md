@@ -226,7 +226,7 @@ Set AeroSpace `outer.bottom` to the bar height plus its bottom inset plus the wi
 
 ## Claude Code
 
-Claude Code is the only agent rig. It owns its kernel and its runtime. The operator owns releases and infrastructure changes.
+Claude Code owns its own kernel and runtime, separate from the Oh My Pi rig. The operator owns releases and infrastructure changes.
 
 | Source                                                                              | Owns                                                                         |
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -387,7 +387,9 @@ The same private source deploys `mcp.json`, `extensions/atuin.ts`, and `extensio
 | `luna.md`   | Public link discovery                    | `openai-codex/gpt-6-luna:low`     |
 | `terra.md`  | Read-only research and discovery         | `openai-codex/gpt-6.1-terra:low`  |
 
-Native `~/.omp/agent/RULES.md` gives main sessions and workers the shared [workspace rules](#workspace) for `.scratchpad/`. `~/.omp/agent/AGENTS.md` imports `~/.agents/CORE.md` into main sessions; workers do not get it, and `supervisor.md` leads where the two differ.
+The private OMP profile also supplies the named modules under `extensions/rex/` for its native Rex integration. The dotfiles own the optional shell wrapper; the Rex app, CLI and skill remain vendor-owned. The operator owns terminal access and approval.
+
+Native `~/.omp/agent/RULES.md` gives main sessions and workers shared [workspace rules](#workspace) and the [local delivery policy](README.md#omp-delivery). `~/.omp/agent/AGENTS.md` imports `~/.agents/CORE.md` into main sessions; workers do not get it, and `supervisor.md` leads where the two differ. OMP owns its worktree and commit workflow separately from the Claude Code rig. The operator authorizes jobs and retains approval of apply, push, and PR creation.
 
 A project `.omp/agents` definition can shadow a same-named user worker. The table shows configured defaults, not the model or thinking level a run actually used. [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) checks both.
 

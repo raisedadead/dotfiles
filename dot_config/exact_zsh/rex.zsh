@@ -234,3 +234,24 @@ beside() {
 
 add-zsh-hook preexec _rex_preexec
 add-zsh-hook precmd _rex_precmd
+
+if [[ $OSTYPE == darwin* && -x /opt/homebrew/bin/bun &&
+      -r $HOME/.omp/agent/extensions/rex/receipt.ts ]]; then
+  [[ ${parameters[_omp_rex_receipt_file]} == *readonly* ]] ||
+    typeset -gr _omp_rex_receipt_file="${HOME:A}/.omp/agent/extensions/rex/receipt.ts"
+
+  omp-run() (
+    if [[ ${1-} != -- ]] || (( $# < 2 )); then
+      print -u2 -- 'usage: omp-run -- command [args…]'
+      return 2
+    fi
+    local cwd=$PWD previous=$OLDPWD
+    builtin unset -m 'BUN_*' 'JSC_*' 'DYLD_*' 'LD_*'
+    builtin unset NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE \
+      NODE_COMPILE_CACHE NODE_DEBUG NODE_DEBUG_NATIVE SSLKEYLOGFILE
+    builtin cd -q -- / || return 125
+    export PWD=$cwd OLDPWD=$previous DO_NOT_TRACK=1
+    builtin exec /opt/homebrew/bin/bun --no-env-file --config=/dev/null \
+      "${_omp_rex_receipt_file:A}" "$cwd" "$@"
+  )
+fi

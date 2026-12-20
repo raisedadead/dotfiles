@@ -119,11 +119,23 @@ The private source manages the interactive supervisor prompt and tool guard, fou
 home apply ~/.omp/agent/supervisor.md ~/.omp/agent/extensions/supervisor.ts
 ```
 
-For worker changes, name the individual files under `~/.omp/agent/agents/`. For MCP changes, name `~/.omp/agent/mcp.json` and apply the lookup extension separately if it changed. Before querying private history, use [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) to verify that the intended local Atuin server wins in the current project and profile.
+For delivery-policy changes, preview the named `~/.omp/agent/RULES.md` and `~/.omp/agent/supervisor.md` together. For worker changes, name individual files under `~/.omp/agent/agents/`. For MCP changes, name `~/.omp/agent/mcp.json` and apply the lookup extension separately if it changed. Before querying private history, use [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) to verify that the intended local Atuin server wins in the current project and profile.
 
-Applying files installs them; it does not prove an open session is using them. A bound supervisor reads a prompt edit on the next ordinary user turn. Do not rely on `/reload` or compaction to load a missing guard or replace loaded extension code.
+A bound supervisor rereads `supervisor.md` before the next ordinary user turn, so applying that file can change guidance in a session that is already open. Apply at an operator-managed idle boundary with affected sessions quiesced, or only after the operator explicitly accepts that exposure. A prompt update does not activate a missing extension or replace loaded extension code. Do not rely on `/reload` or compaction for that.
 
 Never force a restart or open a second copy. With operator approval, pause the goal, turn off the loop, and drain or hand off dependent jobs before quitting normally. Record owners, next authorized actions and any effects with unknown outcomes. From the same folder and profile, run `omp --resume <exact-session-id>` without a prompt. Do not use `--restore` or `/restart` for this handoff: they can continue interrupted workers or replay an interrupted turn. Before dispatching again, verify the session and its guard ([O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers)), then reconcile the register, restored todos and actual job and target state. If an effect is uncertain, check the same target and input without writing; if still unknown, report it and do not retry.
+
+### OMP delivery
+
+An implementation job you authorize while present gets one job worktree. Sol makes signed, selective functional commits without a separate prompt for each commit: one coherent tested change, including its relevant tests, with no unrelated edits. After focused checks and independent review, Sol can fast-forward locally from the clean default-branch checkout only when the intended base permits direct landing and the repository is verified personal, not a fork, and has no CI. If it's a fork, not personal, has CI, or requires a PR, Sol prepares a title-only PR locally instead. Uncertainty holds direct landing. Apply, push, and PR creation are separate decisions; the operator also owns PR merges and any broader deployment.
+
+### Rex in OMP
+
+The native integration is for the main interactive OMP session on macOS. To stage or install it, preview only the named `~/.omp/agent/extensions/rex/{index,client,names,tabs,events,observe,receipt}.ts` files and any changed supervisor or worker guidance. Foreground handoff also needs the optional managed `~/.config/zsh/rex.zsh` wrapper, `/opt/homebrew/bin/bun`, and a fresh interactive Rex zsh outside tmux. Rex controls need a trusted local Rex CLI and server; scoped vendor workflows use the installed Rex skill.
+
+Use [O5](MAINTENANCE.md#o5-omp-rex-integration) for the isolated install first. The operator applies only the named targets. If `~/.omp/agent/extensions/rex/` is absent, include creation of that exact private directory in the approval scope; apply the directory with `--recursive=false` before applying its seven files and verify its resulting mode is `0700`. On rollback, remove only the approved trial files and remove the new directory only if empty; preserve unrelated contents.
+
+Start a fresh main OMP TUI for a fresh trial. To continue an existing conversation instead, restart OMP and use the exact-session resume above. Verify the intended supervisor and guard in that process; `/rex help` in a verified local Rex pane checks command discovery, not watch or foreground handoff behavior.
 
 ### Long runs
 
