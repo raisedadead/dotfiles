@@ -94,42 +94,6 @@ watch_until "$late_pid" 30
 check "the monitor reports an exit after a re-armed wait" \
 	test "$(tail -1 "$SB/t/late")" = "pane exited 5"
 
-if command -v tmux >/dev/null; then
-	TL=dcmon-$$
-	tmux -L "$TL" -f /dev/null new-session -d -s mon -x 120 -y 30 \
-		"bash -c 'echo ready; read -r _; echo \"tm: FAIL 3\"; read -r _'"
-	tmux -L "$TL" new-window -d -t mon "sleep 300"
-	tsock=$(tmux -L "$TL" display -p -t mon:0 '#{socket_path}')
-	tpid=$(tmux -L "$TL" display -p -t mon:0 '#{pid}')
-	in_tmux() {
-		env TMUX="$tsock,$tpid,0" TERM_PROGRAM=tmux REX_SESSION= TMPDIR="$SB/t" \
-			bun --no-env-file --config=/dev/null "$WATCH" "$@"
-	}
-	tid=$(in_tmux --resolve mon:0:0)
-	check "the monitor resolves a tmux pane" test "${tid:0:1}" = "%"
-	in_tmux "$tid" 'FAIL' >"$SB/t/tm1" 2>&1 &
-	tm_pid=$!
-	sleep 1
-	tmux -L "$TL" send-keys -t "$tid" Enter
-	saw_then_stop "$tm_pid" "$SB/t/tm1" "tm: FAIL 3" "$tid"
-	check "the monitor reports a matching tmux line" grep -q "tm: FAIL 3" "$SB/t/tm1"
-	in_tmux "$tid" 'never-matches' >"$SB/t/tm-lost" 2>&1 &
-	tm_pid=$!
-	sleep 1
-	rm -rf "$SB/t/watch-pane-$(id -u)"/*-"${tid#%}"
-	watch_until "$tm_pid" 20
-	check "the monitor reports a lost state folder" \
-		test "$(tail -1 "$SB/t/tm-lost")" = "watch failed: the state folder was removed; resolve again"
-	in_tmux "$tid" >"$SB/t/tm2" 2>&1 &
-	tm_pid=$!
-	sleep 1
-	tmux -L "$TL" kill-pane -t "$tid"
-	watch_until "$tm_pid" 20
-	check "the monitor reports a killed tmux pane as gone" \
-		test "$(tail -1 "$SB/t/tm2")" = "pane gone"
-	tmux -L "$TL" kill-server 2>/dev/null || true
-fi
-
 SETTINGS="$DOTCLAUDE/.settings.managed.json"
 BARE=/usr/bin:/bin:/usr/sbin:/sbin
 rex_hooks() {

@@ -82,9 +82,9 @@ test("inside tmux, a live Rex server is not used", () => {
   expect(out).not.toContain(SHELL);
 });
 
-test("with no tmux and no live Rex server, --list says so", () => {
+test("with no live Rex server, --list says so", () => {
   writeFileSync(join(stub, "down"), "");
   const { code, err } = list([], { TERM_PROGRAM: "rex" });
   expect(code).toBe(1);
-  expect(err).toContain("Not inside a tmux or Rex session.");
+  expect(err).toContain("Not inside a Rex session.");
 });

@@ -5,10 +5,8 @@ import {
   endLine,
   errorLine,
   isShell,
-  parseElapsed,
   promptLine,
   repeatKey,
-  splitComplete,
 } from "../../dot_claude/skills/cmd-watch-pane/scripts/executable_watch-pane.ts";
 
 test("cleanLine drops colour, title and cursor sequences", () => {
@@ -23,13 +21,6 @@ test("cleanLine keeps the last carriage-return segment with text", () => {
   expect(cleanLine("10%\r50%\r100%")).toBe("100%");
   expect(cleanLine("progress\r")).toBe("progress");
   expect(cleanLine("abc\b\bX")).toBe("aX");
-});
-
-test("splitComplete stops at the last newline and keeps the partial line", () => {
-  const { lines, consumed, partial } = splitComplete(Buffer.from("one\r\ntwo\nthr"));
-  expect(lines).toEqual(["one", "two"]);
-  expect(consumed).toBe(9);
-  expect(partial).toBe("thr");
 });
 
 test("errorLine wakes on error shapes and skips zero counts", () => {
@@ -138,13 +129,6 @@ test("addedLines calls a full scrollback with a repeated anchor lost, not new", 
   const block = Array.from({ length: 20 }, (_, i) => `retry ${i}`);
   const cur = [...block, "Y fatal: disk full", ...block, "tail"];
   expect(addedLines(block, cur, cur.length).lost).toBe(true);
-});
-
-test("parseElapsed reads ps etime", () => {
-  expect(parseElapsed("05:07")).toBe(307000);
-  expect(parseElapsed("01:02:03")).toBe(3723000);
-  expect(parseElapsed("2-00:00:01")).toBe(172801000);
-  expect(parseElapsed("x")).toBeUndefined();
 });
 
 test("addedLines reports a lost anchor", () => {

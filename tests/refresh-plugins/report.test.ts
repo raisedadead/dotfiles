@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, dead, type Fixture, fixture, installs, json, live, marketplace, mark, run, runWith, session, sized, stub, version } from "./harness";
+import { cleanup, dead, type Fixture, fixture, installs, json, live, marketplace, mark, run, runWith, session, sized, version } from "./harness";
 
 let fx: Fixture;
 
@@ -272,29 +272,4 @@ test("each held by line names the holder kind and the fix for it", async () => {
       "",
     ].join("\n"),
   );
-});
-
-test("a holder in a tmux pane is named by its pane", async () => {
-  const current = version(fx, "m", "p", "2.0.0");
-  const old = version(fx, "m", "p", "1.0.0");
-  const pty = "import os, pty, sys\npid, fd = pty.fork()\nif pid == 0:\n    os.execvp('sleep', ['sleep', '60'])\nprint(pid, flush=True)\nos.waitpid(pid, 0)";
-  const wrapper = Bun.spawn(["python3", "-c", pty], { stdout: "pipe" });
-  try {
-    const reader = wrapper.stdout.getReader();
-    const pid = Number(new TextDecoder().decode((await reader.read()).value).trim());
-    process.kill(pid, 0);
-    const tty = Bun.spawnSync(["ps", "-o", "tty=", "-p", String(pid)]).stdout.toString().trim();
-    expect(tty).not.toBe("??");
-    stub(fx, "tmux", `printf '/dev/ttys999 other:0.0\\n/dev/${tty} work:2.1\\n'`);
-    mark(old, pid);
-    session(fx, pid, { kind: "interactive", version: "1.0.0", name: "paned" });
-    installs(fx, { "p@m": [{ installPath: current, version: "2.0.0" }] });
-
-    const r = run(fx, "report");
-
-    expect(r.out).toContain(`        held by ${pid} (interactive 1.0.0, paned, tmux work:2.1): `);
-  } finally {
-    Bun.spawnSync(["pkill", "-P", String(wrapper.pid)]);
-    wrapper.kill();
-  }
 });

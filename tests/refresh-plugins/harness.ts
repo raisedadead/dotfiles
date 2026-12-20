@@ -25,7 +25,6 @@ export const fixture = (): Fixture => {
   for (const dir of [fx.bin, fx.cache, fx.tmp]) mkdirSync(dir, { recursive: true });
   stub(fx, "claude", `${CLAUDE_LOG}\nexit 0`);
   stub(fx, "gh", 'echo "gh stub" >&2; exit 1');
-  stub(fx, "tmux", "exit 1");
   return fx;
 };
 
