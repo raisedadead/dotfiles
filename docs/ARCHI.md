@@ -387,7 +387,7 @@ The same private source deploys `mcp.json`, `extensions/atuin.ts`, and `extensio
 | `luna.md`   | Public link discovery                    | `openai-codex/gpt-6-luna:low`     |
 | `terra.md`  | Read-only research and discovery         | `openai-codex/gpt-6.1-terra:low`  |
 
-Native `~/.omp/agent/RULES.md` gives main sessions and workers the shared [workspace rules](#workspace) for `.scratchpad/`.
+Native `~/.omp/agent/RULES.md` gives main sessions and workers the shared [workspace rules](#workspace) for `.scratchpad/`. `~/.omp/agent/AGENTS.md` imports `~/.agents/CORE.md` into main sessions; workers do not get it, and `supervisor.md` leads where the two differ.
 
 A project `.omp/agents` definition can shadow a same-named user worker. The table shows configured defaults, not the model or thinking level a run actually used. [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) checks both.
 
