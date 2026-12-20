@@ -147,7 +147,7 @@ if = 'test %{app-bundle-id} ~= "helium|safari|chrome|brave|firefox"'
 run = 'move-node-to-workspace 3'
 
 [[on-window-detected]]
-if = 'test %{app-bundle-id} ~= "claudefordesktop|anysphere\.sand|nousresearch\.hermes"'
+if = 'test %{app-bundle-id} ~= "claudefordesktop|anthropic\.aibo|anysphere\.sand|nousresearch\.hermes"'
 run = 'move-node-to-workspace 4'
 
 [[on-window-detected]]
