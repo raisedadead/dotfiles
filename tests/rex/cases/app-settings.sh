@@ -57,6 +57,16 @@ as_dark() {
 }
 check "app settings set darkThemeID from the theme JSON" as_dark
 
+as_own() {
+	as_source own && as_render own &&
+		AS_PREFS="$AS/own/prefs" "$AS/bin/defaults" write com.superlogical.rex \
+			Workspace.terminalFontPointSize -float 15 &&
+		as_run own &&
+		test "$(as_get own Workspace.terminalFontPointSize)" = 15 &&
+		test "$(as_get own Workspace.appearance)" = dark
+}
+check "app settings keep a value the operator set in the app" as_own
+
 as_badsrc() {
 	as_source badsrc && echo '{not json' >"$AS/badsrc/src/$AS_JSON" && not as_render badsrc
 }

@@ -8,7 +8,7 @@ set -euo pipefail
 THEMES="$HOME/.config/rex/themes/custom-themes.json"
 D=com.superlogical.rex
 
-w() { defaults write "$D" "$@"; }
+w() { defaults read "$D" "$1" >/dev/null 2>&1 || defaults write "$D" "$@"; }
 
 if [[ -x "$HOME/.bin/rex" ]]; then
 	"$HOME/.bin/rex" --autostart=false terminfo setup --entry-only >/dev/null ||
@@ -57,4 +57,4 @@ w Workspace.usesPaneGlass -bool true
 w Workspace.usesStandardInactiveWindowPaneStyles -bool true
 w rex.agents.names-sessions -bool true
 w rex.server.automatic-restart-enabled -bool true
-w Workspace.customThemes -data "$hex"
+defaults write "$D" Workspace.customThemes -data "$hex"
