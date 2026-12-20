@@ -109,11 +109,23 @@ To keep a preference changed in `/settings`, copy just that key and value into `
 home apply ~/.omp/agent/config.yml
 ```
 
-Removing a key from the manifest stops managing it; it does not remove the live key. Reset a supported key in OMP if you want the default back. Omit credentials, setup and consent flags, model routing, and other machine-local settings. Sign in separately on each machine.
+Removing a key from the manifest stops managing it; it does not remove the live key. Reset a supported key in OMP if you want the default back. Keep global model routing, credentials, setup and consent flags local. Sign in separately on each machine.
+
+### Supervisor and workers
+
+The private source manages the interactive supervisor and four worker definitions. Apply only the files you intend to change, not the entire profile. For example, to update the supervisor prompt and extension together:
+
+```sh
+home apply ~/.omp/agent/supervisor.md ~/.omp/agent/extensions/supervisor.ts
+```
+
+For worker changes, name the individual files under `~/.omp/agent/agents/`. Applying files installs them; it does not prove an open session is using them. A bound supervisor reads a prompt edit on the next ordinary user turn. Do not rely on `/reload` or compaction to load a missing guard or replace loaded extension code.
+
+Never force a restart. If a running session needs a fresh process, checkpoint and hand off any in-flight work first. With operator approval, at an idle boundary with no dependent jobs, active goal or loop, quit normally. From the same folder and profile, run `omp --resume <exact-session-id>` without a prompt. Verify that the intended session resumed and that its guard is active separately from installation; see [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers).
 
 ### Long runs
 
-Use `/goal` for a project with a finish line. For example:
+Use `/goal` for a supervised project with a finish line. For example:
 
 ```text
 /goal Load the project's open tasks into /todo. Complete and verify each ready, authorized task. Update the project tracker after each result. Skip blocked items. When nothing else is ready, report the next decision and stop.
@@ -121,13 +133,17 @@ Use `/goal` for a project with a finish line. For example:
 
 Keep the project tracker authoritative. `/todo` belongs to the session; a fresh session needs to load the tracker again. The managed preferences make OMP create a todo list on the first message. They also keep the reminders coming on long runs, at gaps that double each time. A small model checks for premature text-only stops. The preferences don't start a goal or grant access.
 
-Use `/loop` instead for a repeatable check. Give it a cap and a read-only stop condition. For example, in a project with a `test` script:
+Incomplete-todo reminders are hidden in the interactive transcript by default. The separate `/todo` panel and the reminders sent to the agent are unchanged. The Advisor is off.
+
+A future time does not wake a session by itself. For a timed check, verify both that the wake reaches the intended session and that the result reaches its intended destination. If either is unverified, arrange a manual resume instead.
+
+Only the operator enables `/loop`, and only for bounded, read-only observation with a completion gate and a repetition cap. Do not use it for unattended automation, resets or repeated side effects. For example:
 
 ```text
-/loop 5 --until 'npm test' Fix the next failing test without weakening coverage.
+/loop 5 Read the local status report. The gate is a status of complete. Do not modify or rerun anything.
 ```
 
-A bare `/loop` turns an active loop off. Don't loop on an approval, deployment or device command. Use an isolated environment without live credentials for unattended runs.
+At the gate, when the budget is spent, or if another pass would be unsafe, stop work and tell the operator once to stop the loop. A bare `/loop` turns it off.
 
 ## Which command?
 

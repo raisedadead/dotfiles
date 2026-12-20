@@ -376,9 +376,20 @@ The rig tool `mcp__rig__land` lands the branch (see `dot_claude/RIG.md`). Check:
 
 ## Oh My Pi
 
-Homebrew owns the `omp` binary. The private `dot_omp/private_agent/.config.managed.yml` owns appearance, input, todo reminders, stop detection and the disabled built-in browser. `dot_omp/private_agent/modify_private_config.yml` merges those keys into the default profile's `~/.omp/agent/config.yml` on macOS. It leaves the existing file byte-for-byte unchanged when its settings already match. `dot_omp/private_agent/` also holds the agent's `mcp.json` and `extensions/atuin.ts`.
+Homebrew owns the `omp` binary. The private `dot_omp/private_agent/.config.managed.yml` owns appearance, input, todo reminders, stop detection, and the disabled Advisor and built-in browser. `dot_omp/private_agent/modify_private_config.yml` merges those keys into the default profile's `~/.omp/agent/config.yml` on macOS. It leaves the existing file byte-for-byte unchanged when its settings already match.
 
-The source does not own model routing, credentials, first-run or consent state, sessions, or installed plugins. It does not change discovery or approval defaults. Neither `.omp` nor `agent` is an exact directory. `~/.agents/skills/rex/SKILL.md`, the Rex stub that `rex skill setup --agent pi` writes and that Pi, Codex and OpenCode read, is a link to `~/.claude/skills/rex/SKILL.md` (`dot_agents/skills/rex/symlink_SKILL.md`), so the doctor's refresh of the Claude copy covers it. See [daily use](README.md#oh-my-pi) for the capture loop.
+The same private source deploys `mcp.json`, `extensions/atuin.ts`, and `extensions/todo-reminder.ts`, which hides incomplete-todo reminders in the transcript without changing the agent's reminders or the `/todo` panel. It also deploys `supervisor.md` and `extensions/supervisor.ts`: the prompt and tool guard for interactive main sessions, not headless runs. Four files under `agents/` set worker roles and defaults:
+
+| Target      | Role                                     | Model default                    |
+| ----------- | ---------------------------------------- | -------------------------------- |
+| `sol.md`    | Targeted confirmation, edits, and checks | `openai-codex/gpt-6.2-sol:medium` |
+| `verify.md` | Independent read-only review             | `openai-codex/gpt-6.3-astra:high` |
+| `luna.md`   | Public link discovery                    | `openai-codex/gpt-6-luna:low`     |
+| `terra.md`  | Read-only research and discovery         | `openai-codex/gpt-6.1-terra:low`  |
+
+Native `~/.omp/agent/RULES.md` gives main sessions and workers the shared [workspace rules](#workspace) for `.scratchpad/`.
+
+Worker defaults do not configure global model routing or sign in to a provider. Global routing, credentials, first-run or consent state, sessions, and installed plugins stay local. Neither `.omp` nor `agent` is an exact directory. `~/.agents/skills/rex/SKILL.md`, the Rex stub that `rex skill setup --agent pi` writes and that Pi, Codex and OpenCode read, is a link to `~/.claude/skills/rex/SKILL.md` (`dot_agents/skills/rex/symlink_SKILL.md`), so the doctor's refresh of the Claude copy covers it. See [daily use](README.md#oh-my-pi) for the capture loop and safe activation.
 
 ## Pi
 
