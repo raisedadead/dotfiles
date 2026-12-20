@@ -82,16 +82,28 @@ Expected: `omp` resolves to the Homebrew install. The default profile settings d
 Compare the managed keys with the installed version's settings:
 
 ```sh
-managed=$(yq -o=json '.' dot_omp/private_agent/.config.managed.yml) &&
-  omp config list --json | jq -er --argjson managed "$managed" '
-    . as $schema
-    | [$managed | paths(type != "object") | select(all(.[]; type == "string"))
-       | join(".") as $key | select($schema | has($key) | not) | $key]
-    | if length == 0 then "OK: managed OMP keys" else error(join(", ")) end
+managed=$(yq -o=json '.' dot_omp/private_agent/.config.managed.yml 2>/dev/null) &&
+  schema=$(omp config list --json 2>/dev/null) &&
+  printf '%s\n' "$schema" | jq -Rser --argjson managed "$managed" '
+    def nonempty_object: type == "object" and length > 0;
+    (try fromjson catch null) as $schema
+    | def unsupported($path):
+        ($path | join(".")) as $key
+        | if $schema | has($key) then
+            if type == "object" and $schema[$key].type != "record" then $key else empty end
+          elif nonempty_object then
+            to_entries[] | .key as $part | .value | unsupported($path + [$part])
+          else $key end;
+    if ($managed | nonempty_object | not) then error("Expected a nonempty managed settings mapping")
+    elif ($schema | (nonempty_object and all(.[]; type == "object" and (.type | type == "string" and length > 0))) | not)
+    then error("Expected a nonempty OMP settings schema")
+    else [$managed | unsupported([])]
+      | if length == 0 then "OK: managed OMP keys" else error("Unsupported managed keys: " + join(", ")) end
+    end
   '
 ```
 
-Expected: `OK: managed OMP keys`. On failure, the command prints only the unsupported key names. When changing managed settings or the merge template, preview a fresh and an existing target in a disposable destination. The fresh config contains only managed keys. The existing config retains unrelated keys, including siblings of managed keys.
+Expected: `OK: managed OMP keys`. The check recognizes declared `record` settings as single object-valued keys. It checks the record's setting name, not its members or values. Failures do not print setting values. When changing managed settings or the merge template, preview a fresh and an existing target in a disposable destination. The fresh config contains only managed keys. The existing config retains unrelated keys, including siblings of managed keys.
 
 Before recommending a sign-in or model picker change, run `omp config get disabledProviders` and `omp config get enabledModels` in the intended profile and project. Check that both effective settings permit the provider and model; a hidden model does not by itself indicate missing credentials.
 
