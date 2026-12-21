@@ -6,21 +6,7 @@ The **source** is the configuration in `~/.dotfiles`. A **target** is the instal
 
 The private sources `dot_claude/`, `dot_omp/` and `dot_pi/` deploy to `~/.claude`, `~/.omp` and `~/.pi`, respectively.
 
-```mermaid
-flowchart LR
-    S["Source<br/>~/.dotfiles"] -->|"chezmoi apply"| T["Target<br/>file under $HOME"]
-    T -->|"chezmoi re-add<br/>(capture, only when you run it)"| S
-```
-
 ## Install or recover a machine
-
-```mermaid
-flowchart TD
-    A["1. Install Homebrew and 1Password<br/>enable the SSH agent"] --> B["2. Restore the age identity<br/>~/.config/chezmoi/age-identity.txt, mode 600"]
-    B --> C["3. brew install chezmoi git fnm"]
-    C --> D["chezmoi init --source ~/.dotfiles ..."]
-    D --> E["~/.dotfiles/install.sh"]
-```
 
 1. Install Homebrew and 1Password. Enable the 1Password SSH agent.
 
@@ -69,14 +55,6 @@ git -C ~/.dotfiles commit -m "feat(zsh): ..."
 
 No output from `chezmoi status` means no drift.
 
-```mermaid
-flowchart LR
-    e["1. edit the target"] --> s["2. chezmoi status"]
-    s --> d["3. chezmoi diff<br/>optional"]
-    d --> r["4. chezmoi re-add"]
-    r --> g["git add + commit<br/>in ~/.dotfiles"]
-```
-
 Run `chezmoi apply` in a terminal, not in an agent shell. Without a terminal, chezmoi exits 1 with `could not open a new TTY`.
 
 ## A file under `~/.claude`
@@ -96,12 +74,6 @@ git -C ~/.dotfiles/dot_claude commit -m "feat(claude): ..."
 The macOS Brewfile installs `omp`. Upgrade it in the normal Homebrew update, or run `brew upgrade can1357/tap/omp` to target it alone. Read the [release notes](https://github.com/can1357/oh-my-pi/releases) before an upgrade. Afterward, run [O1](MAINTENANCE.md#o1-oh-my-pi-preferences) for preferences and the [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) discovery and guard smoke in a disposable profile. Keep binary upgrades separate from plugin or model changes.
 
 For settings, OMP uses its normal defaults on a fresh machine except for the preferences in `dot_omp/private_agent/.config.managed.yml`. chezmoi merges those keys into `~/.omp/agent/config.yml` and leaves other settings in place.
-
-```mermaid
-flowchart LR
-    M[".config.managed.yml<br/>dot_omp/private_agent"] -->|"modify_private_config.yml merges managed keys"| L["~/.omp/agent/config.yml"]
-    O["Other live settings"] -.->|"left in place"| L
-```
 
 To keep a preference changed in `/settings`, copy just that key and value into `.config.managed.yml`. `chezmoi re-add` skips the modify template; don't capture the entire live file. Edit the manifest, commit in `dot_omp/`, and apply the named target:
 
@@ -127,7 +99,7 @@ Never force a restart or open a second copy. With operator approval, pause the g
 
 ### OMP delivery
 
-An implementation job you authorize while present gets one job worktree. Sol makes signed, selective functional commits without a separate prompt for each commit: one coherent tested change, including its relevant tests, with no unrelated edits. After focused checks and independent review, Sol can fast-forward locally from the clean default-branch checkout only when the intended base permits direct landing and the repository is verified personal, not a fork, and has no CI. If it's a fork, not personal, has CI, or requires a PR, Sol prepares a title-only PR locally instead. Uncertainty holds direct landing. Apply, push, and PR creation are separate decisions; the operator also owns PR merges and any broader deployment.
+In an implementation job you authorize while present, Sol commits without asking. After its checks and an independent review, it lands by local fast-forward, but only in your own repository that is not a fork, has no CI and allows a direct landing. Otherwise it prepares a PR; when it cannot tell, it lands nothing. Apply, push, PR creation and merge, and deployment each need your approval. The full policy is "Commits and landing" in the private `dot_omp/docs/WORKFLOW.md`.
 
 ### Rex in OMP
 
@@ -149,7 +121,7 @@ Use `/goal` directly for a supervised milestone with observable acceptance crite
 
 The project's existing private `OPEN-WORK.md` is the durable register for open work, dependencies, approvals and resume triggers. The session todo is a short checklist for the current sprint: ready or owned work and its within-sprint dependencies, not every open item. Update items by their exact labels at verified transitions. Before replacing a stale list, inspect it (`todo` with `view`) and have the register's authorized owner confirm that deferred, paused and blocked work and its next triggers are preserved. `init` replaces the whole list and resets statuses; if preservation is unconfirmed, leave it intact. A saved session can restore its last todo snapshot on the selected branch; a new session builds a sprint from current evidence, not a copy of the backlog.
 
-Dispatch independent ready work with native `task`, giving each outcome one owner. Reuse an existing owner rather than spawning a duplicate. A batch declaration or spawn receipt is not proof that jobs ran concurrently; check actual job state or overlapping run intervals. A worker result is not verification: check the result and advance only its dependents. Keep other authorized lanes moving when a dependency or approval blocks one lane.
+Dispatch independent ready work with native `task`, giving each outcome one owner. Reuse an existing owner rather than spawning a duplicate. A batch declaration or spawn receipt is not proof that jobs ran concurrently; check actual job state or overlapping run intervals. The `task` concurrency limit, not todo order, governs what runs in the background. A restored checklist or a background result is not an approval, or proof that an interrupted action took effect. A worker result is not verification: check the result and advance only its dependents. Keep other authorized lanes moving when a dependency or approval blocks one lane.
 
 Complete a goal only when its stated gate passes. If no authorized work or owned job can advance it, pause rather than mark it complete, and keep unresolved items open. Report once what passed, what is still running or blocked, whether automatic goal continuation is off, and the exact operator action or event that would unblock it. Use one channel per pending decision or approval; reminders do not renew requests or grant permission. After the operator uses `/goal resume`, recheck readiness before assigning work.
 
@@ -164,22 +136,6 @@ Only the operator enables `/loop`, for attended, bounded, read-only observation.
 ```
 
 The inline prompt runs first. Before each automatic repeat, `--until` stops on exit 0; the count caps automatic repeats, not the initial read. Report the result once at the gate or cap. If another pass would be unsafe, stop work and tell the operator once to disable the loop with bare `/loop`.
-
-## Which command?
-
-```mermaid
-flowchart TD
-    Q{"What do you need?"}
-    Q -->|"Undo a target edit"| A["chezmoi diff target, then chezmoi apply target<br/>operator: home apply target"]
-    Q -->|"Keep a target edit"| B{"Plain or encrypted file?"}
-    B -->|"yes"| B1["chezmoi re-add target"]
-    B -->|"template, modify script, external"| B2["chezmoi edit --apply target<br/>chezmoi merge target, three-way, for a template"]
-    Q -->|"Track a new file"| C{"Kind of file?"}
-    C -->|"plain"| C1["chezmoi add target"]
-    C -->|"secret"| C2["chezmoi add --encrypt target"]
-    C -->|"private rig file"| C3["chezmoi source-path target,<br/>then commit in the owning submodule"]
-    Q -->|"Push"| D["operator: home push"]
-```
 
 ## Restore a target from source
 

@@ -17,17 +17,6 @@
 
 This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. [Claude Code](docs/ARCHI.md#claude-code) and [Oh My Pi](docs/ARCHI.md#oh-my-pi) have separate rigs. Oh My Pi tracks the interactive supervisor and guards, worker definitions, MCP configuration, selected preferences, shared rules and its native Rex integration. [Pi](docs/ARCHI.md#pi) tracks its agent configuration.
 
-```mermaid
-flowchart LR
-    P["Public repository<br/>shared configuration"] -->|"chezmoi apply"| H["$HOME"]
-    P --- C["dot_claude/ submodule<br/>private, own branch"]
-    P --- O["dot_omp/ submodule<br/>private, own branch"]
-    P --- I["dot_pi/ submodule<br/>private, own branch"]
-    C -->|"deploys to"| HC["~/.claude<br/>agent rig"]
-    I -->|"deploys to"| HI["~/.pi<br/>agent configuration"]
-    O -->|"deploys to"| HO["~/.omp<br/>supervisor, workers, rules, extensions and preferences"]
-```
-
 ## Documents
 
 | Task                                     | Read                                      |
