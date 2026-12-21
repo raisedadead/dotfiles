@@ -15,7 +15,7 @@
 | Desktop    | [AeroSpace](https://github.com/nikitabobko/AeroSpace), [SketchyBar](https://felixkratz.github.io/SketchyBar)                         |
 | Agent      | [Claude Code](https://claude.com/claude-code), [Oh My Pi](https://omp.sh/), [Pi](docs/ARCHI.md#pi)                                   |
 
-This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. [Claude Code](docs/ARCHI.md#claude-code) and [Oh My Pi](docs/ARCHI.md#oh-my-pi) have separate rigs. Oh My Pi tracks the interactive supervisor and guards, worker definitions, MCP configuration, selected preferences, shared rules and its native Rex integration. [Pi](docs/ARCHI.md#pi) tracks its agent configuration.
+This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. [Claude Code](docs/ARCHI.md#claude-code), [Oh My Pi](docs/ARCHI.md#oh-my-pi) and [Pi](docs/ARCHI.md#pi) have separate rigs.
 
 ## Documents
 

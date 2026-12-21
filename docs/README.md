@@ -1,10 +1,8 @@
 # Install and daily use
 
-This document covers the install steps and the daily chezmoi commands.
+This page covers the install steps, the daily chezmoi commands and the daily use of Oh My Pi.
 
 The **source** is the configuration in `~/.dotfiles`. A **target** is the installed file under `$HOME`. To **capture** a change is to copy it from the target into the source. chezmoi captures a change only when you run a capture command.
-
-The private sources `dot_claude/`, `dot_omp/` and `dot_pi/` deploy to `~/.claude`, `~/.omp` and `~/.pi`, respectively.
 
 ## Install or recover a machine
 
@@ -12,7 +10,9 @@ The private sources `dot_claude/`, `dot_omp/` and `dot_pi/` deploy to `~/.claude
 
 1. Restore the age identity from 1Password to `~/.config/chezmoi/age-identity.txt`. Set its mode to `600`.
 
-1. Initialize and install the dotfiles:
+1. The submodules clone over SSH. Test the SSH agent: `ssh -T git@github.com`.
+
+1. Initialize and install the dotfiles. Keep `--source ~/.dotfiles`:
 
    ```sh
    brew install chezmoi git fnm
@@ -20,16 +20,13 @@ The private sources `dot_claude/`, `dot_omp/` and `dot_pi/` deploy to `~/.claude
    ~/.dotfiles/install.sh
    ```
 
-- Keep `--source ~/.dotfiles` on `chezmoi init`.
-- The submodules clone over SSH. Test the SSH agent first: `ssh -T git@github.com`.
-
 ### Linux sandbox
 
 To use this repository in a Codespace, select it as the dotfiles repository. On Linux, `install.sh` applies only the shell, git, editor and tmux configuration. It installs no tools and clones no private submodule. Run the [sandbox check](MAINTENANCE.md#x1-linux-sandbox).
 
 ### Rex
 
-1. Install `Rex.app` in `/Applications`. The `rex` command is the link `~/.bin/rex` into this app.
+1. Install `Rex.app` in `/Applications`. The link `~/.bin/rex` points into this app.
 1. Run `chezmoi apply`. Restart the Rex server once, with no work running.
 1. Run the [Rex checks](MAINTENANCE.md#rex).
 
@@ -71,71 +68,46 @@ git -C ~/.dotfiles/dot_claude commit -m "feat(claude): ..."
 
 ## Oh My Pi
 
-The macOS Brewfile installs `omp`. Upgrade it in the normal Homebrew update, or run `brew upgrade can1357/tap/omp` to target it alone. Read the [release notes](https://github.com/can1357/oh-my-pi/releases) before an upgrade. Afterward, run [O1](MAINTENANCE.md#o1-oh-my-pi-preferences) for preferences and the [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) discovery and guard smoke in a disposable profile. Keep binary upgrades separate from plugin or model changes.
+The macOS Brewfile installs `omp`. To upgrade it alone, run `brew upgrade can1357/tap/omp`. After an upgrade, run [O1](MAINTENANCE.md#o1-oh-my-pi-preferences) and [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) in a disposable profile. Do not change plugins or models in the same step.
 
-For settings, OMP uses its normal defaults on a fresh machine except for the preferences in `dot_omp/private_agent/.config.managed.yml`. chezmoi merges those keys into `~/.omp/agent/config.yml` and leaves other settings in place.
+`dot_omp/private_agent/.config.managed.yml` holds the managed settings. chezmoi merges them into `~/.omp/agent/config.yml` and keeps the other settings. To keep a setting that you changed in `/settings`:
 
-To keep a preference changed in `/settings`, copy just that key and value into `.config.managed.yml`. `chezmoi re-add` skips the modify template; don't capture the entire live file. Edit the manifest, commit in `dot_omp/`, and apply the named target:
+1. Copy only that key into `.config.managed.yml`. `chezmoi re-add` does not capture it, because the source of `config.yml` is a modify template.
+1. Commit in `dot_omp/`.
+1. Run `home apply ~/.omp/agent/config.yml`.
 
-```sh
-home apply ~/.omp/agent/config.yml
-```
+A key that you remove from the manifest stays in the live config. To get the default back, reset that key in OMP. Do not replace the live file.
 
-Removing a key from the manifest stops managing it; it does not remove the live key. If you want the default back for a key the installed OMP still supports, reset just that key in OMP after removing it from the manifest. Do not replace the live file to retire a preference. Keep global model routing, credentials, setup and consent flags local. Sign in separately on each machine.
+Keep model routing, credentials and consent flags local. Sign in on each machine.
 
 ### Supervisor and workers
 
-The private source manages the interactive supervisor prompt and tool guard, four worker definitions, shared workspace rules, the Atuin MCP configuration and lookup extension, and the todo reminder presenter. The supervisor guard applies to interactive main sessions, not headless runs; it also limits tools for the read-only workers. See [ownership and worker roles](ARCHI.md#oh-my-pi). Apply only the files you intend to change, not the entire profile. For example, to update the supervisor prompt and guard together:
+Apply only the files that you want to change, not the whole profile. For example:
 
 ```sh
 home apply ~/.omp/agent/supervisor.md ~/.omp/agent/extensions/supervisor.ts
 ```
 
-For delivery-policy changes, preview the named `~/.omp/agent/RULES.md` and `~/.omp/agent/supervisor.md` together. For worker changes, name individual files under `~/.omp/agent/agents/`. For MCP changes, name `~/.omp/agent/mcp.json` and apply the lookup extension separately if it changed. Before querying private history, use [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers) to verify that the intended local Atuin server wins in the current project and profile.
+An open supervisor reads `supervisor.md` again before the next user turn. Apply it only when the affected sessions are idle, or accept that their guidance changes.
 
-A bound supervisor rereads `supervisor.md` before the next ordinary user turn, so applying that file can change guidance in a session that is already open. Apply at an operator-managed idle boundary with affected sessions quiesced, or only after the operator explicitly accepts that exposure. A prompt update does not activate a missing extension or replace loaded extension code. Do not rely on `/reload` or compaction for that.
+A new prompt does not load a missing extension or replace loaded extension code. `/reload` and compaction do not do it either: restart OMP. Do not force a restart or open a second copy. To restart safely:
 
-Never force a restart or open a second copy. With operator approval, pause the goal, turn off the loop, and drain or hand off dependent jobs before quitting normally. Record owners, next authorized actions and any effects with unknown outcomes. From the same folder and profile, run `omp --resume <exact-session-id>` without a prompt. Do not use `--restore` or `/restart` for this handoff: they can continue interrupted workers or replay an interrupted turn. Before dispatching again, verify the session and its guard ([O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers)), then reconcile the register, restored todos and actual job and target state. If an effect is uncertain, check the same target and input without writing; if still unknown, report it and do not retry.
-
-### OMP delivery
-
-In an implementation job you authorize while present, Sol commits without asking. After its checks and an independent review, it lands by local fast-forward, but only in your own repository that is not a fork, has no CI and allows a direct landing. Otherwise it prepares a PR; when it cannot tell, it lands nothing. Apply, push, PR creation and merge, and deployment each need your approval. The full policy is "Commits and landing" in the private `dot_omp/docs/WORKFLOW.md`.
+1. Pause the goal and turn off the loop.
+1. Let the jobs end, or hand them off. Record each owner, the next step and each effect that you are not sure of.
+1. Quit OMP normally.
+1. In the same folder and profile, run `omp --resume <exact-session-id>` with no prompt. Do not use `--restore` or `/restart`: they can continue interrupted work.
+1. Check the session and its guard with [O2](MAINTENANCE.md#o2-oh-my-pi-supervisor-and-workers).
+1. Compare the register and the todos with the real state of the jobs. If an effect is not sure, check it without a write, and do not retry it.
 
 ### Rex in OMP
 
-The native integration is for the main interactive OMP session on macOS. To stage or install it, preview only the named `~/.omp/agent/extensions/rex/{index,client,names,tabs,events,observe,receipt}.ts` files and any changed supervisor or worker guidance. Foreground handoff also needs the optional managed `~/.config/zsh/rex.zsh` wrapper, `/opt/homebrew/bin/bun`, and a fresh interactive Rex zsh outside tmux. Rex controls need a trusted local Rex CLI and server; scoped vendor workflows use the installed Rex skill.
+Do the isolated install of [O5](MAINTENANCE.md#o5-omp-rex-integration) first. The operator applies the named files of `~/.omp/agent/extensions/rex/`. If this folder is absent, apply it with `--recursive=false` before its files, and check that its mode is `0700`. To roll back, remove only the trial files. Remove the folder only if it is empty.
 
-A command run through `omp-run` does not get `BUN_*`, `JSC_*`, `DYLD_*`, `LD_*`, `SSLKEYLOGFILE`, or the `NODE_*` variables that [rex.zsh](../dot_config/exact_zsh/rex.zsh) unsets, and it gets `DO_NOT_TRACK=1`. To set one for the command, use `omp-run -- env NAME=value command`.
+To load the files, start a new main OMP session, or restart OMP as above. `/rex help` lists the controls.
 
-Use [O5](MAINTENANCE.md#o5-omp-rex-integration) for the isolated install first. The operator applies only the named targets. If `~/.omp/agent/extensions/rex/` is absent, include creation of that exact private directory in the approval scope; apply the directory with `--recursive=false` before applying its seven files and verify its resulting mode is `0700`. On rollback, remove only the approved trial files and remove the new directory only if empty; preserve unrelated contents.
+A handoff needs `omp-run` from [rex.zsh](../dot_config/exact_zsh/rex.zsh). It exists only in a new Rex shell outside tmux, with `/opt/homebrew/bin/bun` and the deployed `receipt.ts`.
 
-Start a fresh main OMP TUI for a fresh trial. To continue an existing conversation instead, restart OMP and use the exact-session resume above. Verify the intended supervisor and guard in that process; `/rex help` in a verified local Rex pane checks command discovery, not watch or foreground handoff behavior.
-
-### Long runs
-
-Use `/goal` directly for a supervised milestone with observable acceptance criteria. The interactive guard does not let main create a goal on your behalf, as `/guided-goal` expects. For example:
-
-```text
-/goal Deliver the next approved milestone. Read the project register and reconcile current owners and prerequisites. Track only the executable sprint in /todo. Start independent ready work together and record verified results as they land. Complete only when the milestone's acceptance checks pass. If progress on the goal is blocked, pause and report the next authorized step.
-```
-
-The project's existing private `OPEN-WORK.md` is the durable register for open work, dependencies, approvals and resume triggers. The session todo is a short checklist for the current sprint: ready or owned work and its within-sprint dependencies, not every open item. Update items by their exact labels at verified transitions. Before replacing a stale list, inspect it (`todo` with `view`) and have the register's authorized owner confirm that deferred, paused and blocked work and its next triggers are preserved. `init` replaces the whole list and resets statuses; if preservation is unconfirmed, leave it intact. A saved session can restore its last todo snapshot on the selected branch; a new session builds a sprint from current evidence, not a copy of the backlog.
-
-Dispatch independent ready work with native `task`, giving each outcome one owner. Reuse an existing owner rather than spawning a duplicate. A batch declaration or spawn receipt is not proof that jobs ran concurrently; check actual job state or overlapping run intervals. The `task` concurrency limit, not todo order, governs what runs in the background. A restored checklist or a background result is not an approval, or proof that an interrupted action took effect. A worker result is not verification: check the result and advance only its dependents. Keep other authorized lanes moving when a dependency or approval blocks one lane.
-
-Complete a goal only when its stated gate passes. If no authorized work or owned job can advance it, pause rather than mark it complete, and keep unresolved items open. Report once what passed, what is still running or blocked, whether automatic goal continuation is off, and the exact operator action or event that would unblock it. Use one channel per pending decision or approval; reminders do not renew requests or grant permission. After the operator uses `/goal resume`, recheck readiness before assigning work.
-
-`todo.eager` controls checklist creation. When set, `todo.remindersMax` limits stop-time reminders per prompt; mid-run nudges remain separate and back off based on successful work-tool results, not elapsed time. The managed presenter hides incomplete-todo reminders in the interactive transcript without removing the agent's reminders or the `/todo` panel. Update verified progress when it happens, not at the end or merely to quiet a reminder. Stop detection is separate from todo, goal mode and the disabled Advisor.
-
-A future time does not wake a session by itself. For timed work, confirm both wake and delivery to the intended destination or name the earliest useful check and arrange a manual resume.
-
-Only the operator enables `/loop`, for attended, bounded, read-only observation. Start with loop mode off and do not use reset mode. For a local status file with a line `complete` as its finish signal:
-
-```text
-/loop 5 --until 'grep -qx complete ./status.txt' Read ./status.txt and report material changes only. Do not write or rerun anything.
-```
-
-The inline prompt runs first. Before each automatic repeat, `--until` stops on exit 0; the count caps automatic repeats, not the initial read. Report the result once at the gate or cap. If another pass would be unsafe, stop work and tell the operator once to disable the loop with bare `/loop`.
+A command run through `omp-run` does not get `BUN_*`, `JSC_*`, `DYLD_*`, `LD_*`, `SSLKEYLOGFILE`, or the `NODE_*` variables that `rex.zsh` unsets. It gets `DO_NOT_TRACK=1`. To set one for the command, use `omp-run -- env NAME=value command`.
 
 ## Restore a target from source
 
@@ -167,4 +139,4 @@ The operator runs `home push`. `home <args>` runs `chezmoi <args>`. The hook det
 
 ## Checks
 
-[MAINTENANCE.md](MAINTENANCE.md) holds the probes. Run `chezmoi status`, then the checks for the component that you changed. To scan for secrets, run `gitleaks git . --redact --exit-code 1`.
+Run `maint-check`: it selects the [checks](MAINTENANCE.md) for what you changed. After a commit on `main`, run `maint-check origin/main`. To scan for secrets, run `gitleaks git . --redact --exit-code 1`.

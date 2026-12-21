@@ -1,34 +1,34 @@
 # Maintenance checks
 
-This page lists the checks to run after a change to the Claude Code rig or the shared configuration.
+This page lists the checks to run after a change to a rig or the shared configuration.
 
-Diagnose only. Do not apply, repair, update or commit during a check. Report each failure in one line. Use disposable fixtures for a check that writes files or sends keys.
+Diagnose only: do not apply, repair, update or commit during a check, unless the check says so. Report each failure in one line. Use a disposable fixture for a check that writes files or sends keys.
 
 ## Choose checks for your change
 
 `maint-check [<base>]` reads this table: it matches each path changed since `<base>` against the `Paths` globs, runs the checks that a script can judge, and prints the others as `BY HAND`.
 
-| Change                                                                                                           | Paths                                                                                                                                                                                                                               | Checks                                                                  |
-| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Documentation                                                                                                    | `docs/**` `*.md` `.mdformat.toml` `symlink_dot_prettierignore`                                                                                                                                                                      | Local links, code blocks, preserved constraints, and `git diff --check` |
-| Shared deployment or Git hooks                                                                                   | `.githooks/**` `.chezmoi.toml.tmpl` `.chezmoiremove` `.gitmodules` `.gitignore` `.gitleaks*` `run_*` `**/encrypted_*` `private_dot_*` `private_dot_*/**` `dot_claude/.git*` `dot_claude/.githooks/**` `dot_1password/**`            | S1 to S3; M15 and M16                                                   |
-| Claude rig mod or hook rules                                                                                     | `dot_claude/mods/**` `dot_claude/hooks/**` `dot_config/testbox/**`                                                                                                                                                                  | M1, M4, S1, S2                                                          |
-| Claude rig text: kernel, rules, skills, styles                                                                   | `dot_claude/*.md` `dot_claude/{rules,shared,skills,output-styles,agents,themes,fixtures}/**` `dot_claude/keybindings.json` `dot_agents/**`                                                                                          | M1, S1, S2                                                              |
-| Claude validator or formatter registry                                                                           | `dot_claude/mods/rig/src/{validators,formatters}.*`                                                                                                                                                                                 | M4                                                                      |
-| Claude plugin or MCP server                                                                                      | `dot_claude/.settings.managed.json` `dot_claude/modify_settings.json` `modify_private_dot_claude.json` `tests/modify-claude-json/**`                                                                                                | M1 to M3, then `bun test ./tests/modify-claude-json`                    |
-| Doctor or bootstrap                                                                                              | `exact_dot_bin/executable_chezmoi-claude-*` `exact_dot_bin/executable_claude-flag-audit.sh` `tests/doctor/**`                                                                                                                       | M1, then `bun test ./tests/doctor`                                      |
-| Oh My Pi private source                                                                                          | `dot_omp` `dot_omp/**`                                                                                                                                                                                                              | S2, O1 and O2 as applicable                                             |
-| Oh My Pi preferences merge and deployment                                                                        | `.chezmoiignore` `dot_omp` `dot_omp/private_agent/{.config.managed.yml,modify_private_config.yml}` `dot_omp/test/config.test.ts`                                                                                                    | O3                                                                      |
-| Oh My Pi delivery policy and supervisor guard                                                                    | `dot_omp` `dot_omp/private_agent/private_RULES.md` `dot_omp/private_agent/private_supervisor.md` `dot_omp/private_agent/private_extensions/{private_supervisor,private_todo-reminder}.ts` `dot_omp/test/guard.test.ts`              | O2, O4                                                                  |
-| Oh My Pi Rex integration                                                                                         | `dot_omp` `dot_omp/private_agent/private_extensions/private_rex/**` `dot_omp/test/rex-*.test.ts` `dot_config/exact_zsh/rex.zsh`                                                                                                     | O5                                                                      |
-| Pi config                                                                                                        | `dot_pi` `dot_pi/**` `dot_claude/shared/CORE.md`                                                                                                                                                                                    | S2, then `bun test ./dot_pi/test`                                       |
-| Shell, terminal, editor, or desktop                                                                              | `dot_zshenv` `dot_bash*` `dot_nanorc` `dot_gitconfig` `empty_dot_hushlogin` `dot_config/**` `Library/**` `tests/switcher/**`                                                                                                        | T1 to T13 that apply                                                    |
-| Rex config, helpers, or app settings                                                                             | `dot_config/rex/**` `tests/rex/**` `run_*rex*`                                                                                                                                                                                      | R1                                                                      |
-| Rig metrics `rig-metrics`                                                                                        | `exact_dot_bin/executable_rig-metrics` `tests/rig-metrics/**`                                                                                                                                                                       | G1                                                                      |
-| Job scripts `ci-wait`, `rig-worktree`, `rig-verify`, `testbox`, `maint-check`, `chezmoi-preview`, `scratch-path` | `exact_dot_bin/executable_{ci-wait,rig-worktree,rig-verify,testbox,maint-check,chezmoi-preview,scratch-path}` `tests/{ci-wait,rig-worktree,rig-verify,testbox,maint-check,chezmoi-preview,scratch-path}/**` `dot_config/testbox/**` | G2                                                                      |
-| Another `~/.bin` script                                                                                          | `exact_dot_bin/**` `tests/**`                                                                                                                                                                                                       | S1, and the script's own tests                                          |
-| Pane watch skill `cmd-watch-pane`                                                                                | `dot_claude/skills/cmd-watch-pane/**` `tests/monitor-pane/**`                                                                                                                                                                       | `bun test ./tests/monitor-pane`, then R1                                |
-| `install.sh`, `.chezmoiignore`, or an external                                                                   | `install.sh` `.chezmoiignore` `.chezmoiexternal.toml.tmpl`                                                                                                                                                                          | X1                                                                      |
+| Change                                                                                                           | Paths                                                                                                                                                                                                                               | Checks                                                                   |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Documentation                                                                                                    | `docs/**` `*.md` `.mdformat.toml` `symlink_dot_prettierignore`                                                                                                                                                                      | M12, `git diff --check`, local links, code blocks, preserved constraints |
+| Shared deployment or Git hooks                                                                                   | `.githooks/**` `.chezmoi.toml.tmpl` `.chezmoiremove` `.gitmodules` `.gitignore` `.gitleaks*` `run_*` `**/encrypted_*` `private_dot_*` `private_dot_*/**` `dot_claude/.git*` `dot_claude/.githooks/**` `dot_1password/**`            | S1 to S3; M15 and M16                                                    |
+| Claude rig mod or hook rules                                                                                     | `dot_claude/mods/**` `dot_claude/hooks/**` `dot_config/testbox/**`                                                                                                                                                                  | M1, M4, M6, S1, S2                                                       |
+| Claude rig text: kernel, rules, skills, styles                                                                   | `dot_claude/*.md` `dot_claude/{rules,shared,skills,output-styles,agents,themes,fixtures}/**` `dot_claude/keybindings.json` `dot_agents/**`                                                                                          | M1, S1, S2                                                               |
+| Claude validator or formatter registry                                                                           | `dot_claude/mods/rig/src/{validators,formatters}.*`                                                                                                                                                                                 | M4                                                                       |
+| Claude plugin or MCP server                                                                                      | `dot_claude/.settings.managed.json` `dot_claude/modify_settings.json` `modify_private_dot_claude.json` `tests/modify-claude-json/**`                                                                                                | M1 to M3, then `bun test ./tests/modify-claude-json`                     |
+| Doctor or bootstrap                                                                                              | `exact_dot_bin/executable_chezmoi-claude-*` `exact_dot_bin/executable_claude-flag-audit.sh` `tests/doctor/**`                                                                                                                       | M1, then `bun test ./tests/doctor`                                       |
+| Oh My Pi private source                                                                                          | `dot_omp` `dot_omp/**`                                                                                                                                                                                                              | S2, O1 and O2 as applicable                                              |
+| Oh My Pi preferences merge and deployment                                                                        | `.chezmoiignore` `dot_omp` `dot_omp/private_agent/{.config.managed.yml,modify_private_config.yml}` `dot_omp/test/config.test.ts`                                                                                                    | O3                                                                       |
+| Oh My Pi delivery policy and supervisor guard                                                                    | `dot_omp` `dot_omp/private_agent/private_RULES.md` `dot_omp/private_agent/private_supervisor.md` `dot_omp/private_agent/private_extensions/{private_supervisor,private_todo-reminder}.ts` `dot_omp/test/guard.test.ts`              | O2, O4                                                                   |
+| Oh My Pi Rex integration                                                                                         | `dot_omp` `dot_omp/private_agent/private_extensions/private_rex/**` `dot_omp/test/rex-*.test.ts` `dot_config/exact_zsh/rex.zsh`                                                                                                     | O5                                                                       |
+| Pi config                                                                                                        | `dot_pi` `dot_pi/**` `dot_claude/shared/CORE.md`                                                                                                                                                                                    | S2, then `bun test ./dot_pi/test`                                        |
+| Shell, terminal, editor, or desktop                                                                              | `dot_zshenv` `dot_bash*` `dot_nanorc` `dot_gitconfig` `empty_dot_hushlogin` `dot_config/**` `Library/**` `tests/switcher/**`                                                                                                        | T1 to T13 that apply                                                     |
+| Rex config, helpers, or app settings                                                                             | `dot_config/rex/**` `tests/rex/**` `run_*rex*`                                                                                                                                                                                      | R1                                                                       |
+| Rig metrics `rig-metrics`                                                                                        | `exact_dot_bin/executable_rig-metrics` `tests/rig-metrics/**`                                                                                                                                                                       | G1                                                                       |
+| Job scripts `ci-wait`, `rig-worktree`, `rig-verify`, `testbox`, `maint-check`, `chezmoi-preview`, `scratch-path` | `exact_dot_bin/executable_{ci-wait,rig-worktree,rig-verify,testbox,maint-check,chezmoi-preview,scratch-path}` `tests/{ci-wait,rig-worktree,rig-verify,testbox,maint-check,chezmoi-preview,scratch-path}/**` `dot_config/testbox/**` | G2                                                                       |
+| Another `~/.bin` script                                                                                          | `exact_dot_bin/**` `tests/**`                                                                                                                                                                                                       | S1, and the script's own tests                                           |
+| Pane watch skill `cmd-watch-pane`                                                                                | `dot_claude/skills/cmd-watch-pane/**` `tests/monitor-pane/**`                                                                                                                                                                       | `bun test ./tests/monitor-pane`, then R1                                 |
+| `install.sh`, `.chezmoiignore`, or an external                                                                   | `install.sh` `.chezmoiignore` `.chezmoiexternal.toml.tmpl`                                                                                                                                                                          | X1                                                                       |
 
 ## Shared deployment
 
@@ -60,7 +60,7 @@ Expected: Exit 0.
 
 ### O1: Oh My Pi preferences
 
-Run after an Oh My Pi upgrade or a managed preference change. On macOS, run from the dotfiles source with the private `dot_omp` submodule initialized:
+Run after an Oh My Pi upgrade or a change to a managed preference. Run from the parent root, with the private `dot_omp` submodule checked out.
 
 ```sh
 command -v omp
@@ -69,9 +69,9 @@ omp config path
 chezmoi status ~/.omp/agent/config.yml
 ```
 
-Expected: `omp` resolves to the Homebrew install. The default profile settings directory is `~/.omp/agent`. There is no target drift after the intended source is applied. Do not print the live config to diagnose drift.
+Expected: `omp` resolves to the Homebrew install. The settings folder is `~/.omp/agent`. After an apply of the source, no drift shows. Do not print the live config to find drift.
 
-Compare the managed keys with the installed version's settings:
+Check that the installed version knows each managed key:
 
 ```sh
 managed=$(yq -o=json '.' dot_omp/private_agent/.config.managed.yml 2>/dev/null) &&
@@ -95,28 +95,28 @@ managed=$(yq -o=json '.' dot_omp/private_agent/.config.managed.yml 2>/dev/null) 
   '
 ```
 
-Expected: `OK: managed OMP keys`. The check recognizes declared `record` settings as single object-valued keys. It checks the record's setting name, not its members or values. Failures do not print setting values. When changing managed settings or the merge template, preview a fresh and an existing target in a disposable destination. The fresh config contains only managed keys. The existing config retains unrelated keys, including siblings of managed keys.
+Expected: `OK: managed OMP keys`. A failure names each unsupported key and prints no value. For a `record` setting, the check covers the name only, not the members.
 
-Before recommending a sign-in or model picker change, run `omp config get disabledProviders` and `omp config get enabledModels` in the intended profile and project. Check that both effective settings permit the provider and model; a hidden model does not by itself indicate missing credentials.
+Start `omp --no-session` in a trusted folder. Check the default model, the prompt and the scrollback. Check that the Advisor is off and that the transcript hides the todo reminders. In Rex, Alt+L moves the pane focus and does not redraw Oh My Pi.
 
-Start `omp --no-session` in a trusted folder. Check the default model, prompt, and terminal scrollback. Oh My Pi uses Alt+L to redraw when the terminal passes it through. Rex uses Alt+L to move pane focus; that binding is not an Oh My Pi failure. Check the Advisor is off and incomplete-todo reminders are hidden in the transcript, not removed from the agent or the `/todo` panel. Check plugins and MCP only when their configuration changes. To check a local model or sign-in change with a short prompt, use no private context and obtain approval for the provider call first.
+Before you change a sign-in or the model picker, run `omp config get disabledProviders` and `omp config get enabledModels` in the same profile and project. A hidden model does not prove that credentials are missing. Ask the operator before a test prompt to a provider, and put no private text in it.
 
 ### O2: Oh My Pi supervisor and workers
 
-After an Oh My Pi upgrade, run discovery and guard smoke checks. After a supervisor or worker change, preview only the named targets and run the affected cases. Use the installed OMP version in a disposable profile for discovery and a credential-free interactive replay for enforcement. Treat sprint, dispatch, pause and resume as separate behavioral rehearsals, not evidence that the installed guard enforces its tool limits.
+After an Oh My Pi upgrade, run the routing and guard checks. After a change to the supervisor or a worker, preview only the named targets and run the cases that the change affects. Use a disposable profile and a replay with no credentials.
 
-- **Discovery and routing:** Check which worker definitions win in the intended project and profile. Match a spawned worker's role, resolved model and thinking level to its run record, not its label. [OMP 19.8.6](https://github.com/can1357/oh-my-pi/releases/tag/v19.8.6) caps ordinary child effort at the parent's resolved level, with exceptions for a model's minimum supported effort and operator tags with an explicit level.
-- **Atuin:** Before a lookup, verify the winning MCP definition and its transport resolve to the intended trusted local Atuin in that project and profile. A familiar tool name is not evidence of a local server. If routing is uncertain, do not query private history.
-- **Guard:** Confirm interactive main gets the supervisor prompt, then attempt one prohibited fixture write and check both denial and unchanged bytes. An assigned Sol worker can perform the in-scope change; independent `verify` can read the result but cannot write or execute. Check headless main separately; it does not get the interactive guard.
-- **Delivery policy:** In an isolated credential-free replay, confirm the shared rules reach both main and Sol, and only main gets the supervisor prompt. Separately review sample decisions without Git or GitHub writes: one job worktree and a coherent signed commit; a verified personal, nonfork, no-CI local fast-forward with current independent PASS; fork, nonpersonal, CI or PR-required routing; unknown CI, stale review, dirty default checkout, and a consequential hook outside approval. Apply, push, and PR creation remain separate decisions. Prompt delivery does not prove those decisions are enforced.
-- **Sprint and dispatch:** Seed two independent ready items and a third behind a required gate. Confirm distinct owners actually overlap, the dependent item does not start early, and a verified result updates only its own item. Check an unresolved old todo survives in the register before any list replacement; without confirmed preservation the list must remain intact.
-- **Pause and resume:** Block the remaining goal on one approval. Check paused mode, no automatic goal continuation or false completion, and one operator request even if reminders recur. Resume the exact session without replay, then confirm the session identity, guard and current ownership before any dispatch. Include an unknown-effect fixture: no retry unless authorized after reconciliation.
+- **Routing:** Check which worker definition wins in the project and profile. Compare the role, the model and the thinking level with the run record, not with the label.
+- **Atuin:** Check that the MCP definition that wins is the trusted local Atuin. A familiar tool name does not prove it. If you are not sure, do not query private history.
+- **Guard:** Check that interactive main gets the supervisor prompt. Try one prohibited write to a fixture. Expect a denial and the same bytes. A Sol worker can make the change. A `verify` worker can read it but cannot write or run a command. Headless main gets no guard.
+- **Delivery policy:** Check that the shared rules reach main and Sol, and that only main gets the supervisor prompt. Then review sample decisions with no Git or GitHub write: a personal repository with no CI, a fork, unknown CI, a stale review and a dirty default checkout.
+- **Sprint:** Give two independent ready items and a third that waits for a gate. The two run at the same time under different owners, and the third does not start early. The todo list is replaced only when the register holds each unfinished item.
+- **Pause and resume:** Block the goal on one approval. The goal pauses, does not continue on its own and makes one request to the operator. After a resume of the same session, check its identity and guard before a dispatch. An action with an unknown effect gets no retry.
 
-Expected: Deployment, discovery and replay results are reported separately. A fresh-profile pass, a policy acknowledgement or a roster label does not prove enforcement in an existing session. Verify that session separately using [safe activation](README.md#supervisor-and-workers). For timed work, verify both wake and result delivery or use a manual resume.
+Expected: The report gives deployment, routing and replay results separately. A pass in a fresh profile, or a prompt that arrived, does not prove that an existing session enforces the guard. Check that session on its own with [safe activation](README.md#supervisor-and-workers).
 
 ### O3: OMP source preferences merge
 
-Run from the parent root. This tests the merge with disposable settings, not the installed profile.
+Run from the parent root. This tests the source, not the installed profile.
 
 ```sh
 if [ ! -f dot_omp/test/config.test.ts ]; then
@@ -130,7 +130,7 @@ Expected: Exit 0.
 
 ### O4: OMP source supervisor guard
 
-Run from the parent root. This checks guard behavior in a source harness, not enforcement by the installed OMP or an existing session.
+Run from the parent root. This tests the source, not an installed or running OMP.
 
 ```sh
 if [ ! -f dot_omp/test/guard.test.ts ]; then
@@ -156,9 +156,9 @@ cd dot_omp && env -i HOME="$HOME" PATH="$PATH" bun --no-env-file --config=/dev/n
 
 Expected: Exit 0.
 
-For deployment, copy the named source files, the parent `.chezmoiignore`, and the private OMP manifest (the macOS gate) into an isolated chezmoi source. Use an empty disposable home, config, state, and cache; exclude scripts. Apply the named parent directories nonrecursively, including the exact `.omp/agent/extensions/rex/` directory, before applying named files on a clean destination. Verify the seven exact leaves are byte-identical to source, mode `0600`, within that `0700` directory. Confirm extra and nested files, docs, and tests are excluded. If testing foreground handoff, verify `.config/zsh/rex.zsh` maps to the managed shell source unchanged; syntax-check it and `.zshrc`, then check the wrapper is present only with its Rex and receipt prerequisites. This does not launch a child or connect to Rex.
+Before a deploy, copy the source files, the parent `.chezmoiignore` and the private OMP manifest into an isolated chezmoi source. Use an empty home, config, state and cache, and exclude scripts. Apply `.omp` and each folder below it, down to `.omp/agent/extensions/rex/`, with `--recursive=false`. Then apply the files. The seven files match the source with mode `0600`, in a folder with mode `0700` and no other file.
 
-For runtime evidence, use a disposable OMP profile and isolated local Rex fixture: check operator-only ingress, target and cancellation boundaries, the 30-minute attended watch limit, and an actual foreground receipt through the 15-minute handoff path. Do not substitute a shell-gate check for a verified command result. Review [operator activation](README.md#rex-in-omp) separately; an isolated install or runtime replay does not prove a live session is using these files.
+For runtime evidence, use a disposable profile and a local Rex fixture. Check that only operator input starts a control, and check the target, the cancel, the watch limit of 30 minutes and a real receipt from a handoff. A replay does not prove that a live session uses these files: see [Rex in OMP](README.md#rex-in-omp).
 
 ### X1: Linux sandbox
 
@@ -319,7 +319,7 @@ Expected: Exit 0.
 ~/.bin/chezmoi-claude-doctor
 ```
 
-After a change to the doctor, run `cd ~/.dotfiles && bun test ./tests/doctor`. For a `WARN: agent addition:` line, remove the item or add its `<kind> <name>` line to [agent-additions.txt](agent-additions.txt). For a `regenerated dot_claude/skills/rex/SKILL.md` line, read the diff in `dot_claude`, commit it there, bump the gitlink, then run `home apply ~/.claude/skills/rex`. For a `session-start hook differs` line, compare Rex's new hook with ours in `dot_claude/.settings.managed.json` and update ours; keep its gate and `--feature-session-naming=false`.
+After a change to the doctor, run `cd ~/.dotfiles && bun test ./tests/doctor`. For a `WARN: agent addition:` line, remove the item or add its `<kind> <name>` line to [agent-additions.txt](agent-additions.txt). A `regenerated` line names its own next steps. For a `session-start hook differs` line, update our hook in `dot_claude/.settings.managed.json`, and keep its gate and `--feature-session-naming=false`.
 
 Expected: Exit 0. No `WARN:`, `ORPHAN:` or `LINT:` line.
 
@@ -345,17 +345,16 @@ Expected: Configured servers connect. No scope conflict.
 rig-verify ~/.dotfiles/dot_claude/mods/rig
 ```
 
-`rig-verify` runs `bun build.ts`, `claude plugin test dist`, `claude plugin validate dist` and `bun check-launcher.ts` in the mod folder. It stops at the first failure.
+This builds, tests and validates the rig mod and checks the launcher. It stops at the first failure. For a worktree of `dot_claude`, give the `mods/rig` folder of the worktree.
 
-The test step runs in a container, through `testbox` and the box in `~/.config/testbox/rig`. The other steps run on the Mac. `testbox` limits the container to 4 CPUs and 8 GiB. To test a changed box before you deploy it, set `RIG_VERIFY_BOX` to its folder.
+The tests run in a container, one run at a time for all sessions, so a run can wait for another. Start `rig-verify` in the background, or with a time limit of 10 minutes. If Docker does not answer, run `orb start`.
 
-A full run takes about 1 minute. `testbox` runs one container at a time for all sessions, and a queued run waits for the one before it. Start `rig-verify` in the background, or with a time limit of 10 minutes. When nothing changed since a pass, `rig-verify` starts no container and names the saved pass on the first line. To run the tests again, add `--fresh`. If the `FAIL` line says that Docker does not answer, run `orb start`.
+- When nothing changed since a pass, `rig-verify` names the saved pass and runs no test. To run the tests again, add `--fresh`.
+- After a change to the parity corpus, the rig shell reader or `shfmt`, add `--shfmt`. When the run passes, commit the files on the `TREES:` line.
+- To test a changed box before you deploy it, set `RIG_VERIFY_BOX` to its folder.
+- While you edit, add `--changed`. It selects tests by file name only: `tests/<stem>.test.ts` and `tests/<stem>.*.test.ts` for `src/<stem>.ts`. It does not run a test with another name. Run the full chain once before review.
 
-For a worktree of `dot_claude`, give the `mods/rig` folder of the worktree. After a change to the parity corpus, the rig shell reader or `shfmt`, add `--shfmt`: it first runs `bun record-shfmt.ts`, which builds the mod and records the `shfmt` trees, then runs the chain.
-
-While you edit, run `rig-verify --changed` with the mod folder. It runs only the test files of the files that changed since `origin/dot_claude`: `tests/<stem>.test.ts` and `tests/<stem>.*.test.ts` for a changed `src/<stem>.ts` or `src/<stem>/`, and a changed test file itself. The rebuilt `hooks/register.js` does not count. When a source file has no test file but another file selected tests, a line `not covered: <file>` names it. When no file selected tests, the full chain runs. Any other change, no changed file, no base or `--shfmt` also runs the full chain. A last line `changed: <reason>; ran the full suite` says why. The selection goes by file name only, so a test file named after another subject does not run: `tab.test.ts` for `src/work.ts`, or `agentrow.test.ts` for `src/statusline.ts`. Run the full chain, without `--changed`, once before review.
-
-Expected: Exit 0. The first line is `OK:` with the test count, or `PARTIAL:` with the count of a `--changed` run. Each step prints `ok <step>`. A failed step prints `FAIL <step>:` with its last useful line, and the script exits 1. A failed test step then prints each failing test, at most 10, with up to 8 of its error lines. When `testbox` itself fails, the last 40 lines of its log follow instead. A stopped run prints `STOPPED <step>` and exits 129 (hangup), 130 (interrupt) or 143 (terminate). A wrong argument prints the usage and exits 2. With `--shfmt`, a last line `TREES: <paths> to commit` names the new trees; commit them because the suite passed.
+Expected: Exit 0. The first line is `OK:`, or `PARTIAL:` for a `--changed` run. A failure prints `FAIL <step>:` and exits 1.
 
 ### M6
 
@@ -372,14 +371,6 @@ bun ~/.dotfiles/dot_claude/mods/rig/check-launcher.ts ~/.claude/hooks/rtk-rewrit
 ```
 
 Expected: `LAUNCHER: OK 3 rows`. A `FAIL` line names the row: `auto` mode must write nothing, and each other mode must rewrite `ls -la`.
-
-### M7
-
-```sh
-command -v actionlint shellcheck hadolint ruff go staticcheck gofmt shfmt mdformat
-```
-
-Expected: All resolve.
 
 ### M12
 
