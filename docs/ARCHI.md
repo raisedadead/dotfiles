@@ -47,8 +47,17 @@ Stage a shell startup change with an isolated destination and state file before 
 
 ### Private submodules
 
-`dot_claude/`, `dot_omp/` and `dot_pi/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. Do not change `dot_claude/` without an explicit request.
+`dot_claude/`, `dot_omp/` and `dot_pi/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. An agent changes only its own directory. `dot_claude/` needs an explicit request from the operator, also for Claude Code. So does the directory of another agent.
 
+| Agent       | Source        | Manual              | Installs to |
+| ----------- | ------------- | ------------------- | ----------- |
+| Claude Code | `dot_claude/` | `dot_claude/RIG.md` | `~/.claude` |
+| Oh My Pi    | `dot_omp/`    | `dot_omp/RIG.md`    | `~/.omp`    |
+| Pi          | `dot_pi/`     | `dot_pi/RIG.md`     | `~/.pi`     |
+
+An agent edits the source, not the installed copy. For the steps, see the manual, [Deployment and capture](#deployment-and-capture) and, for Oh My Pi, [daily use](README.md#oh-my-pi).
+
+- The [global Git ignore list](../dot_config/exact_git/ignore) skips each file named `AGENTS.md` or `CLAUDE.md`. Git does not commit such a file in a private directory unless its `.gitignore` allows it. A name such as `AGENTS.md.tmpl` is not on the list.
 - A commit inside a submodule runs `.githooks/post-commit`. The hook commits the gitlink bump in `~/.dotfiles` as `chore(<dir>): bump to <sha>`.
 - The hook makes no commit when there is no superproject, when the parent is mid-merge or mid-rebase, or when `HEAD` already records the gitlink.
 - `.githooks/pre-commit` runs `gitleaks` in both repositories and exits 1 on a finding.
@@ -161,7 +170,7 @@ Claude Code owns its own kernel and runtime, separate from the Oh My Pi rig. The
 | [dot_claude/.settings.managed.json](../dot_claude/.settings.managed.json)           | Hook wiring, plugins, MCP declarations, settings                             |
 | [mods/rig](../dot_claude/mods/rig/), [RIG.md](../dot_claude/RIG.md)                 | Rig mod: hooks, gates, guard, write approval, checks, open items, statusline |
 | [dot_claude/CLAUDE.md](../dot_claude/CLAUDE.md), [rules](../dot_claude/rules/)      | Kernel and path-scoped instructions                                          |
-| [shared](../dot_claude/shared/)                                                     | The pages that more than one agent uses                                      |
+| [shared](../dot_claude/shared/)                                                     | The pages that agents share, and `HABITS.md`, which only Claude Code uses    |
 | [skills](../dot_claude/skills/)                                                     | Reusable work; the helper agents ship in the whetstone plugin                |
 | [rtk config.toml](../Library/private_Application%20Support/private_rtk/config.toml) | RTK filters and hook exclusions; `git`, `rg` and `grep` are excluded         |
 
@@ -192,10 +201,12 @@ Claude Code reads `AGENTS.md` only when no `CLAUDE.md` is in the folder or above
 
 `dot_agents/` links four pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
 
-- `CORE.md`: the rules that every agent can import.
+- `CORE.md`: the tenets, then how to work with the operator. Claude Code and the main agent of Oh My Pi read all of it. Pi gets only the first section, "Tenets". The workers of Oh My Pi do not read it.
 - `HABITS.md`: the work habits for Claude Code.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
+
+A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides.
 
 Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
@@ -293,7 +304,9 @@ Worker defaults do not configure global model routing or sign in to a provider. 
 
 ## Pi
 
-The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `mcp.json`, `extensions/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions. `AGENTS.md` is a plain file that points to the shared `WORKSPACE.md`.
+The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `mcp.json`, `extensions/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions. `agent/AGENTS.md.tmpl` puts the "Tenets" section of `dot_claude/shared/CORE.md` above Pi's own lines, because Pi has no import. If "Tenets" is not the first section, the template stops with an error.
+
+If `dot_claude/shared/CORE.md` is absent, chezmoi ignores all of `.pi`, also the gate `gate.ts`.
 
 [.chezmoiignore](../.chezmoiignore) allows only those paths and the old ones that [.chezmoiremove](../.chezmoiremove) removes, because chezmoi does not remove an ignored path. The source does not own `auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, `bin/`, `npm/`, `install/`, `pi-web-access/` or `skills/`: they hold credentials, caches and installed state. Capture a changed file with `chezmoi add`, commit in `dot_pi/`, then bump the gitlink (see [Private submodules](#private-submodules)).
 

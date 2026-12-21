@@ -1,6 +1,6 @@
 # Skill composition
 
-This document gives the order in which skills compose. The shared page `~/.agents/CORE.md` holds the rule that one skill leads.
+This document gives the order in which skills compose. `~/.claude/CLAUDE.md` holds the rule that one skill leads.
 
 A task has one driver. Every other skill is a reference: it gives a rubric that you read and apply. Do not use two drivers on one task.
 

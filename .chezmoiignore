@@ -74,7 +74,7 @@ tests
 !.omp/agent/extensions/supervisor.ts
 !.omp/agent/extensions/todo-reminder.ts
 {{- end }}
-{{- if not (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md")) }}
+{{- if not (and (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath .chezmoi.sourceDir "dot_claude/shared/CORE.md"))) }}
 .pi
 {{- end }}
 {{- if ne .chezmoi.os "darwin" }}
