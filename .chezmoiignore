@@ -11,7 +11,6 @@ install.sh
 .config/zsh/.zcompdump*
 .config/zsh/.zsh_sessions
 .bin/test_*.py
-.bin/ws
 .pi.*-*
 .pi/*
 !.pi/RIG.md
