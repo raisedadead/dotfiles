@@ -3,18 +3,29 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const CHAIN = [
-  ["bun", "build.ts"],
-  ["claude", "plugin", "test", "dist"],
-  ["claude", "plugin", "validate", "dist"],
-  ["bun", "check-launcher.ts"],
+const USAGE = [
+  "usage: rig-verify [<mod dir>] [--changed] [--shfmt] [--fresh]",
+  "",
+  "Builds, tests, validates and checks the launcher of the rig mod.",
+  "The tests run in a container, through testbox.",
+  "",
+  "  --changed  run only the test files of the changed files",
+  "  --shfmt    record the shfmt trees first",
+  "  --fresh    run the tests, also when a pass is saved",
+  "",
+  "RIG_VERIFY_BOX: the box folder (default: ~/.config/testbox/rig)",
 ];
+const FLAGS = new Set(["--changed", "--shfmt", "--fresh"]);
+const NOTE = /^testbox: /;
+const BOX_ERROR = /^testbox: error: /;
+const REUSED = /^testbox: (passed .*; no change since that pass)$/;
 const TREES = "tests/shfmt-corpus-trees*";
 const TELLING = /\b[1-9]\d* fail\b|error|\(fail\)|✘|✗/i;
 const FAILED_TEST = /^\(fail\) /;
 const BLOCK_END = /^\((pass|fail)\) |^tests\/.*:$|^\s*\d+ (pass|fail)$|^Ran \d+ tests/;
 const MAX_TESTS = 10;
 const MAX_LINES = 8;
+const MAX_LOG = 40;
 const BASE_REF = "origin/dot_claude";
 const BUNDLE = "hooks/register.js";
 const TEST_FILE = /^tests\/([^/]+\.test\.ts)$/;
@@ -42,9 +53,22 @@ const failures = (text: string): string[] => {
 };
 
 const args = process.argv.slice(2);
+if (args.includes("--help") || args.includes("-h")) {
+  process.stdout.write(`${USAGE.join("\n")}\n`);
+  process.exit(0);
+}
+const wrong = args.find(arg => arg.startsWith("-") && !FLAGS.has(arg)) ?? args.filter(arg => !arg.startsWith("-"))[1];
+if (wrong !== undefined) {
+  process.stdout.write(`unknown argument: ${wrong}\n${USAGE.join("\n")}\n`);
+  process.exit(2);
+}
 const shfmt = args.includes("--shfmt");
 const partial = args.includes("--changed");
-const mod = resolve(args.find(arg => !arg.startsWith("--")) ?? join(process.env.HOME ?? "", ".dotfiles/dot_claude/mods/rig"));
+const fresh = args.includes("--fresh");
+const home = process.env.HOME ?? "";
+const mod = resolve(args.find(arg => !arg.startsWith("-")) ?? join(home, ".dotfiles/dot_claude/mods/rig"));
+const box = process.env.RIG_VERIFY_BOX || join(home, ".config/testbox/rig");
+const testbox = ["testbox", "executable_testbox"].map(name => join(import.meta.dir, name)).find(path => existsSync(path));
 
 const steps: string[] = [];
 let scratch = "";
@@ -61,24 +85,67 @@ const exec = (argv: string[]) => {
   return { code: proc.exitCode, out: proc.stdout.toString(), err: proc.stderr.toString() };
 };
 
-const step = (argv: string[]): string => {
-  const name = argv.join(" ");
-  const done = exec(argv);
-  const lines = `${done.out}\n${done.err}`.split("\n").map(line => line.trim()).filter(Boolean);
-  if (done.code !== 0) {
-    const line = `FAIL ${name}: ${lines.findLast(text => TELLING.test(text)) ?? lines.at(-1) ?? `exit ${done.code}`}`;
+const linesOf = (text: string): string[] => text.split("\n").map(line => line.trim()).filter(Boolean);
+
+const judge = (name: string, code: number, lines: string[], tail: string[] = []) => {
+  if (code !== 0) {
+    const line = `FAIL ${name}: ${lines.findLast(text => TELLING.test(text)) ?? lines.at(-1) ?? `exit ${code}`}`;
     steps.push(line);
-    finish(1, line, argv[2] === "test" ? failures(`${done.out}\n${done.err}`) : []);
+    finish(1, line, tail);
   }
   steps.push(`ok ${name}`);
-  return done.out;
 };
 
-const countOf = (out: string): string => out.split("\n").find(line => /^Ran \d+ tests/.test(line.trim()))?.trim() ?? "";
+const step = (argv: string[]) => {
+  const done = exec(argv);
+  judge(argv.join(" "), done.code ?? 1, linesOf(`${done.out}\n${done.err}`));
+};
+
+const errorText = async (stream: ReadableStream<Uint8Array>): Promise<string> => {
+  const decoder = new TextDecoder();
+  let text = "";
+  let shown = 0;
+  for await (const chunk of stream) {
+    text += decoder.decode(chunk, { stream: true });
+    const whole = text.lastIndexOf("\n") + 1;
+    for (const line of text.slice(shown, whole).split("\n")) if (NOTE.test(line) && !BOX_ERROR.test(line) && !REUSED.test(line)) process.stderr.write(`${line}\n`);
+    shown = Math.max(shown, whole);
+  }
+  return text;
+};
+
+const testStep = async (source: string): Promise<string> => {
+  const name = `claude plugin test ${source}`;
+  if (!testbox) {
+    judge(name, 1, [`no testbox in ${import.meta.dir}`]);
+    return "";
+  }
+  const options = ["--box", box, "--src", resolve(mod, source), "--all", ...(fresh ? ["--fresh"] : [])];
+  const proc = Bun.spawn([testbox, ...options, "--", "claude", "plugin", "test", "."], { cwd: mod, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  let stopped = 0;
+  const stop = (signal: "SIGHUP" | "SIGINT" | "SIGTERM", code: number) => () => {
+    stopped = code;
+    proc.kill(signal);
+  };
+  const handlers = [["SIGHUP", stop("SIGHUP", 129)], ["SIGINT", stop("SIGINT", 130)], ["SIGTERM", stop("SIGTERM", 143)]] as const;
+  for (const [signal, handler] of handlers) process.on(signal, handler);
+  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), errorText(proc.stderr), proc.exited]);
+  for (const [signal, handler] of handlers) process.off(signal, handler);
+  if (stopped) finish(stopped, `STOPPED ${name}`);
+
+  const notes = linesOf(err);
+  const boxError = notes.findLast(line => BOX_ERROR.test(line));
+  const lines = boxError ? [boxError] : linesOf(`${out}\n${err}`).filter(line => !NOTE.test(line));
+  const log = err.split("\n").filter(line => line.trim() && !NOTE.test(line));
+  judge(name, code, lines, boxError ? log.slice(-MAX_LOG) : failures(`${out}\n${err}`));
+  const count = linesOf(out).find(line => /^Ran \d+ tests/.test(line)) ?? "no test count line";
+  const reused = REUSED.exec(notes.at(-1) ?? "")?.[1];
+  return reused ? `${count}; saved: ${reused}` : count;
+};
 
 const listed = (argv: string[]): string[] => exec(argv).out.split("\n").map(line => line.trim()).filter(Boolean);
 
-type Selection = { tests: string[] } | { reason: string };
+type Selection = { tests: string[]; uncovered: string[] } | { reason: string };
 
 const select = (): Selection => {
   if (shfmt) return { reason: "--shfmt can change any test" };
@@ -93,6 +160,7 @@ const select = (): Selection => {
 
   const present = existsSync(join(mod, "tests")) ? readdirSync(join(mod, "tests")) : [];
   const tests = new Set<string>();
+  const uncovered: string[] = [];
 
   for (const path of paths) {
     const test = TEST_FILE.exec(path)?.[1];
@@ -103,13 +171,14 @@ const select = (): Selection => {
     } else if (stem) {
       const own = present.filter(file => file === `${stem}.test.ts` || (file.startsWith(`${stem}.`) && file.endsWith(".test.ts")));
 
-      if (!own.length) return { reason: `${path} has no test file` };
+      if (!own.length) uncovered.push(path);
 
       for (const file of own) tests.add(file);
     } else return { reason: `${path} is not a src or test file` };
   }
 
-  return tests.size ? { tests: [...tests] } : { reason: "no test file left to run" };
+  if (tests.size) return { tests: [...tests], uncovered };
+  return { reason: uncovered.length ? `${uncovered[0]} has no test file` : "no test file left to run" };
 };
 
 const trees = (): string[] => {
@@ -119,30 +188,29 @@ const trees = (): string[] => {
   return status.out.split("\n").filter(Boolean).map(line => line.slice(3));
 };
 
-const runPartial = (tests: string[]): never => {
+const runPartial = async (tests: string[], uncovered: string[]) => {
   step(["bun", "build.ts"]);
   scratch = mkdtempSync(join(tmpdir(), "rig-verify-"));
   cpSync(join(mod, "dist"), scratch, { recursive: true });
   for (const file of readdirSync(join(scratch, "tests"))) if (file.endsWith(".test.ts") && !tests.includes(file)) rmSync(join(scratch, "tests", file));
-  const count = countOf(step(["claude", "plugin", "test", scratch]));
+  const count = await testStep(scratch);
   step(["claude", "plugin", "validate", "dist"]);
   step(["bun", "check-launcher.ts"]);
-  return finish(0, `PARTIAL: ${count || "no test count line"}; run rig-verify without --changed before review`);
+  finish(0, `PARTIAL: ${count}; run rig-verify without --changed before review`, uncovered.map(path => `not covered: ${path}`));
 };
 
 const selection = partial ? select() : undefined;
 
-if (selection && "tests" in selection) runPartial(selection.tests);
+if (selection && "tests" in selection) await runPartial(selection.tests, selection.uncovered);
 
 const recorded = shfmt ? trees() : [];
 
-let count = "";
-for (const argv of CHAIN) {
-  const out = step(argv);
-  if (argv[1] === "plugin" && argv[2] === "test") count = countOf(out);
-}
+step(["bun", "build.ts"]);
+const count = await testStep("dist");
+step(["claude", "plugin", "validate", "dist"]);
+step(["bun", "check-launcher.ts"]);
 
-finish(0, `OK: ${count || "no test count line"}`, [
+finish(0, `OK: ${count}`, [
   ...(recorded.length ? [`TREES: ${recorded.join(" ")} to commit`] : []),
   ...(selection && "reason" in selection ? [`changed: ${selection.reason}; ran the full suite`] : []),
 ]);

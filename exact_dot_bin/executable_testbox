@@ -1,0 +1,450 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+
+type Box = { name: string; network: boolean; minutes: number; setup?: string; setupFiles: string[]; versions: Record<string, string> };
+type Pass = { at: number; out: string; err: string };
+type Holder = { pid: number; box: string; source: string; since: string };
+type Done = { code: number; out: string; err: string };
+
+const CONTEXT = "orbstack";
+const LABEL = "testbox";
+const SETUP_LABEL = "testbox.setup";
+const LIMITS = ["--cpus", "4", "--memory", "8g", "--memory-swap", "8g", "--pids-limit", "4096"];
+const KEEP_MS = 7 * 86_400_000;
+const SUMMARY_LINES = 20;
+const TAIL_BYTES = 65_536;
+const LOG_LINES = 40;
+const DOCKER_WAIT_MS = 15_000;
+const VERSION_WAIT_MS = 15_000;
+const LOCK_BUSY = 75;
+const MINUTES = 30;
+const MAX_MINUTES = 120;
+const TIMED_OUT = 124;
+const TOOL = /^[A-Za-z0-9][\w.-]*$/;
+const KEY = /^[0-9a-f]{64}$/;
+const PLAIN = /^(\.git|\.scratchpad)$/i;
+const OPEN_ENV = /^\.env\.(example|sample|template)$/i;
+const SECRET_NAMES = [
+  /^\.env/, /\.env$/, /^\.dev\.vars/, /^\.(npmrc|netrc|pypirc|git-credentials)$/, /^credentials(\.json)?$/, /^age-identity\.txt$/,
+  /^\.(ssh|gnupg|aws|kube|docker)$/, /^id_(rsa|dsa|ecdsa|ed25519)/, /\.tfstate(\.|$)/, /\.(tfvars|pem|key|pkcs8|p12|pfx|age)$/,
+];
+const RUN = 'if [ -d /deps ]; then cp -a /deps/. /work/ || exit 1; fi; cp -R /src/. /work/ && exec "$@"';
+const SETUP = 'cp -R /src/. /work/ && exec sh -c "$1"';
+
+const USAGE = [
+  "usage: testbox [--box <dir>] [--src <dir>] [--all] [--fresh] [--] <command...>",
+  "",
+  "Runs one command on a copy of a folder, in a container with 4 CPUs and 8 GiB.",
+  "One run at a time on this Mac. With no change since a pass, it prints that pass.",
+  "",
+  "  --box <dir>  the folder of Dockerfile and box.json (default: <scratch-path>/testbox)",
+  "  --src <dir>  the folder to copy in (default: the current folder)",
+  "  --all        copy the whole folder, not only the files that git lists",
+  "  --fresh      run, also when a pass is saved",
+  "",
+  "box.json:",
+  "  name        the name of the image and the volume; no other box may have it",
+  "  network     true gives the command a network (default: false)",
+  `  minutes     the longest run, 1 to ${MAX_MINUTES} (default: ${MINUTES})`,
+  "  setup       a shell command that runs once, with a network",
+  "  setupFiles  the only files that setup gets; it runs again when they change",
+  '  versions    {"NAME": "tool"}: runs `tool --version` on the Mac, and gives the',
+  "              output to the Dockerfile as the build argument NAME",
+  "",
+  "Put no secret in Dockerfile or box.json: the image keeps what they hold.",
+  "",
+  "Exit codes: that of the command, or",
+  "  2    a wrong argument, box or source",
+  "  3    Docker does not answer",
+  "  4    the image build or the setup failed",
+  "  124  the run reached its time limit",
+];
+
+const home = realpathSync(process.env.HOME || "/");
+const CLEAN = { HOME: process.env.HOME ?? "", PATH: process.env.PATH ?? "" };
+const state = join(home, ".local/state/testbox");
+const passes = join(state, "passes");
+const stages = join(state, "stage");
+
+let stage = "";
+let child: Bun.Subprocess | undefined;
+let container = "";
+let saved = "";
+
+const note = (text: string) => writeSync(2, `testbox: ${text}\n`);
+const fail = (code: number, text: string): never => {
+  note(`error: ${text}`);
+  return process.exit(code);
+};
+process.on("exit", () => {
+  if (stage) rmSync(stage, { recursive: true, force: true });
+});
+
+const docker = (...args: string[]) => ["docker", "--context", CONTEXT, ...args];
+const stop = (code: number): never => {
+  child?.kill("SIGKILL");
+  if (container) Bun.spawnSync(docker("rm", "--force", "--volumes", container), { env: CLEAN, stdout: "ignore", stderr: "ignore" });
+  return process.exit(code);
+};
+const deadline = (minutes: number) =>
+  setTimeout(() => {
+    if (saved) rmSync(saved, { force: true });
+    note(`error: no end after ${minutes} ${minutes === 1 ? "minute" : "minutes"}; the container is removed`);
+    stop(TIMED_OUT);
+  }, minutes * 60_000);
+process.on("SIGHUP", () => stop(129));
+process.on("SIGINT", () => stop(130));
+process.on("SIGTERM", () => stop(143));
+process.stdout.on("error", () => stop(141));
+
+const sha = (value: string | Uint8Array): string => new Bun.CryptoHasher("sha256").update(value).digest("hex");
+const tailOf = (text: string, count: number): string => text.trimEnd().split("\n").slice(-count).join("\n");
+
+const quiet = async (argv: string[], options: { stdin?: string; timeout?: number } = {}): Promise<Done> => {
+  const proc = Bun.spawn(argv, {
+    env: CLEAN,
+    stdin: options.stdin === undefined ? "ignore" : Buffer.from(options.stdin),
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: options.timeout,
+  });
+  child = proc;
+  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  child = undefined;
+  return { code, out, err };
+};
+
+const parse = (args: string[]) => {
+  const options = { box: "", src: process.cwd(), all: false, fresh: false };
+  let at = 0;
+  const value = (flag: string): string => args[++at] || fail(2, `${flag} needs a folder; try testbox --help`);
+
+  for (; at < args.length; at++) {
+    const arg = args[at] ?? "";
+    if (arg === "--") {
+      at++;
+      break;
+    }
+    if (!arg.startsWith("-")) break;
+    if (arg === "--help" || arg === "-h") {
+      process.stdout.write(`${USAGE.join("\n")}\n`);
+      process.exit(0);
+    } else if (arg === "--box") options.box = resolve(value(arg));
+    else if (arg === "--src") options.src = resolve(value(arg));
+    else if (arg === "--all") options.all = true;
+    else if (arg === "--fresh") options.fresh = true;
+    else fail(2, `unknown option: ${arg}; try testbox --help`);
+  }
+
+  const command = args.slice(at);
+  if (!command.length) fail(2, "no command; try testbox --help");
+  return { ...options, command };
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isWords = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === "string" && item !== "");
+const inside = (path: string): boolean => !isAbsolute(path) && !path.split("/").includes("..");
+
+const readBox = (dir: string): { box: Box; dockerfile: string; config: string } => {
+  const paths = [join(dir, "Dockerfile"), join(dir, "box.json")] as const;
+  if (!paths.every(path => existsSync(path))) fail(2, `no box in ${dir}: it needs Dockerfile and box.json`);
+  const [dockerfile, config] = [readFileSync(paths[0], "utf8"), readFileSync(paths[1], "utf8")];
+  const wrong = (field: string, text: string): never => fail(2, `${paths[1]}: ${field}: ${text}`);
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(config);
+  } catch {
+    fail(2, `${paths[1]} is not JSON`);
+  }
+  if (!isRecord(raw)) return fail(2, `${paths[1]} is not a JSON object`);
+
+  const { name, network = false, minutes = MINUTES, setup, setupFiles = [], versions = {}, ...rest } = raw;
+  const [unknown] = Object.keys(rest);
+  if (unknown !== undefined) return wrong(unknown, "unknown field");
+  if (typeof name !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) return wrong("name", "needs lowercase letters, digits and single dashes");
+  if (typeof network !== "boolean") return wrong("network", "needs true or false");
+  if (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES) return wrong("minutes", `needs a whole number from 1 to ${MAX_MINUTES}`);
+  if (setup !== undefined && (typeof setup !== "string" || !setup)) return wrong("setup", "needs a shell command");
+  if (!isWords(setupFiles) || !setupFiles.every(inside)) return wrong("setupFiles", "needs a list of paths in the source folder");
+  if (setupFiles.length && setup === undefined) return wrong("setupFiles", "needs setup");
+  if (!isRecord(versions)) return wrong("versions", "needs an object of tool names");
+
+  const tools: Record<string, string> = {};
+  for (const [key, tool] of Object.entries(versions)) {
+    if (!/^[A-Za-z_]\w*$/.test(key) || typeof tool !== "string" || !TOOL.test(tool)) return wrong(`versions.${key}`, "needs one plain tool name, with no path and no option");
+    tools[key] = tool;
+  }
+  return { box: { name, network, minutes, setup, setupFiles, versions: tools }, dockerfile, config };
+};
+
+const pathOutside = (folder: string): string =>
+  CLEAN.PATH.split(":")
+    .filter(dir => isAbsolute(dir) && existsSync(dir) && !plain(`${realpathSync(dir)}/`).startsWith(plain(`${folder}/`)))
+    .join(":");
+
+const versionsOf = (box: Box, cwd: string): string[] => {
+  const PATH = pathOutside(cwd);
+  return Object.entries(box.versions).map(([key, tool]) => {
+    const found = Bun.which(tool, { PATH });
+    if (!found) return fail(2, `versions.${key}: no ${tool} on PATH`);
+    const ran = Bun.spawnSync([found, "--version"], { cwd, env: { ...CLEAN, PATH }, stdout: "pipe", stderr: "ignore", timeout: VERSION_WAIT_MS });
+    const value = ran.stdout.toString().trim();
+    return ran.exitCode === 0 && value ? `${key}=${value}` : fail(2, `versions.${key}: ${tool} --version gave no value (exit ${ran.exitCode})`);
+  });
+};
+
+const isSecret = (name: string): boolean => !OPEN_ENV.test(name) && SECRET_NAMES.some(rule => rule.test(name.toLowerCase()));
+
+const walk = (dir: string, prefix = ""): string[] =>
+  readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap(entry => {
+    const path = prefix + entry.name;
+    if (!entry.isDirectory()) return [path];
+    return PLAIN.test(entry.name) || isSecret(entry.name) ? [path] : walk(dir, `${path}/`);
+  });
+
+const listFiles = async (src: string, all: boolean): Promise<string[]> => {
+  if (all) return walk(src);
+  const repo = await quiet(["git", "-C", src, "rev-parse", "--is-inside-work-tree"]);
+  if (repo.code !== 0) return walk(src);
+  const listed = await quiet(["git", "-C", src, "ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  if (listed.code !== 0) fail(2, `git ls-files in ${src}: ${listed.err.trim()}`);
+  return [...new Set(listed.out.split("\0").filter(Boolean))];
+};
+
+// The Mac file system ignores letter case and Unicode form, so git and realpath can spell one folder in two ways.
+const plain = (path: string): string => path.normalize("NFC").toLowerCase();
+const isReal = (dir: string): boolean => existsSync(dir) && plain(realpathSync(dir)) === plain(dir);
+
+const snapshot = async (src: string, all: boolean, dest: string): Promise<Map<string, string>> => {
+  const hashes = new Map<string, string>();
+  const secrets: string[] = [];
+  const parents = new Map<string, boolean>();
+
+  for (const path of (await listFiles(src, all)).sort()) {
+    const parts = path.split("/").filter(Boolean);
+    if (parts.some(part => PLAIN.test(part))) continue;
+    if (parts.some(isSecret)) {
+      secrets.push(path);
+      continue;
+    }
+    const from = join(src, path);
+    const to = join(dest, path);
+    const parent = dirname(from);
+    if (!parents.has(parent)) parents.set(parent, isReal(parent));
+    if (!parents.get(parent)) continue;
+    const found = lstatSync(from, { throwIfNoEntry: false });
+    if (!found?.isFile() && !found?.isSymbolicLink()) continue;
+    mkdirSync(dirname(to), { recursive: true });
+    if (found.isSymbolicLink()) {
+      const target = readlinkSync(from);
+      symlinkSync(target, to);
+      hashes.set(path, `link ${target}`);
+    } else {
+      copyFileSync(from, to, constants.COPYFILE_FICLONE);
+      hashes.set(path, `${found.mode & 0o111 ? "exec" : "file"} ${sha(readFileSync(to))}`);
+    }
+  }
+
+  if (secrets.length) note(`left out: ${secrets.slice(0, 5).join(", ")}${secrets.length > 5 ? ` and ${secrets.length - 5} more` : ""}`);
+  return hashes;
+};
+
+const isPass = (value: unknown): value is Pass => isRecord(value) && typeof value.at === "number" && typeof value.out === "string" && typeof value.err === "string";
+const isHolder = (value: unknown): value is Holder =>
+  isRecord(value) && typeof value.pid === "number" && typeof value.box === "string" && typeof value.source === "string" && typeof value.since === "string";
+
+const readJson = (path: string): unknown => {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
+};
+const writeWhole = (path: string, text: string) => {
+  writeFileSync(`${path}.${process.pid}`, text);
+  renameSync(`${path}.${process.pid}`, path);
+};
+
+const stamp = (at: number): string => new Date(at).toLocaleString("sv-SE").slice(0, 16);
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const tidy = () => {
+  for (const dir of [passes, stages]) mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const name of readdirSync(stages)) if (!alive(Number.parseInt(name, 10))) rmSync(join(stages, name), { recursive: true, force: true });
+  for (const name of readdirSync(passes).filter(file => file.endsWith(".json"))) {
+    const pass = readJson(join(passes, name));
+    if (!isPass(pass) || Date.now() - pass.at > KEEP_MS) rmSync(join(passes, name), { force: true });
+  }
+};
+
+const reuse = (path: string) => {
+  const pass = readJson(path);
+  if (!isPass(pass)) return;
+  if (pass.out) process.stdout.write(`${pass.out}\n`);
+  if (pass.err) writeSync(2, `${pass.err}\n`);
+  note(`passed ${stamp(pass.at)}; no change since that pass`);
+  process.exit(0);
+};
+
+const checkDocker = async () => {
+  if (!Bun.which("docker")) fail(3, "no docker command; install OrbStack, then run: orb start");
+  const { code } = await quiet(docker("version", "--format", "{{.Server.Version}}"), { timeout: DOCKER_WAIT_MS });
+  if (code !== 0) fail(3, "Docker does not answer; run: orb start");
+};
+
+// lockf locks the open file, which this process shares, so the lock lives until this process ends.
+const takeLock = async (holder: Holder) => {
+  const fd = openSync(join(state, "lock"), "a");
+  const lockf = async (...wait: string[]): Promise<number> => {
+    const proc = Bun.spawn(["/usr/bin/lockf", "-k", "-s", ...wait, "0"], { stdin: fd, stdout: "ignore", stderr: "ignore" });
+    child = proc;
+    const code = await proc.exited;
+    child = undefined;
+    return code;
+  };
+  const path = join(state, "holder.json");
+  let code = await lockf("-t", "0");
+  if (code === LOCK_BUSY) {
+    const other = readJson(path);
+    note(`waiting: the box is in use by ${isHolder(other) && alive(other.pid) ? `${other.box} (pid ${other.pid}, ${other.source}, since ${other.since})` : "another run"}`);
+    code = await lockf();
+  }
+  if (code !== 0) fail(2, `lockf exit ${code} on ${join(state, "lock")}`);
+  writeWhole(path, JSON.stringify(holder));
+};
+
+const must = async (what: string, argv: string[], stdin?: string): Promise<string> => {
+  const done = await quiet(argv, { stdin });
+  if (done.code === 0) return done.out;
+  writeSync(2, `${tailOf(`${done.out}\n${done.err}`, LOG_LINES)}\n`);
+  return fail(4, `${what} failed (exit ${done.code})`);
+};
+
+const words = (text: string): string[] => text.split(/\s+/).filter(Boolean);
+
+const removeLeft = async () => {
+  const left = words(await must("docker ps", docker("ps", "--all", "--quiet", "--filter", `label=${LABEL}`)));
+  if (left.length) await must("docker rm", docker("rm", "--force", "--volumes", ...left));
+};
+
+const imageId = async (tag: string): Promise<string> => {
+  const found = await quiet(docker("image", "inspect", "--format", "{{.Id}}", tag));
+  return found.code === 0 ? found.out.trim() : "";
+};
+
+const ensureImage = async (repo: string, tag: string, dockerfile: string, values: string[]) => {
+  if (await imageId(tag)) return;
+  note(`building the image ${tag}`);
+  const args = values.flatMap(value => ["--build-arg", value]);
+  await must("the image build", docker("buildx", "build", "--builder", CONTEXT, "--load", "--tag", tag, ...args, "-"), dockerfile);
+  const old = words(await must("docker image ls", docker("image", "ls", "--format", "{{.Repository}}:{{.Tag}}", repo))).filter(name => name.startsWith(`${repo}:`) && name !== tag);
+  if (old.length) await quiet(docker("image", "rm", ...old));
+};
+
+const runArgs = (name: string, tag: string, network: boolean, mounts: string[], script: string, argv: string[]): string[] =>
+  docker(
+    "run", "--rm", "--init", "--name", name, "--label", LABEL, ...LIMITS,
+    "--network", network ? "bridge" : "none", "--env", "CI=1",
+    ...mounts.flatMap(mount => ["--mount", mount]),
+    "--workdir", "/work", "--entrypoint", "sh", tag, "-c", script, "testbox", ...argv,
+  );
+
+const ensureSetup = async (box: Box, volume: string, tag: string, image: string, files: Map<string, string>) => {
+  if (box.setup === undefined) return;
+  const key = sha(JSON.stringify([tag, image, box.setupFiles.map(path => [path, files.get(path)])]));
+  const marker = join(state, "setup", box.name);
+  mkdirSync(dirname(marker), { recursive: true });
+  const label = await quiet(docker("volume", "inspect", "--format", `{{index .Labels "${SETUP_LABEL}"}}`, volume));
+  if (label.code !== 0 && !/no such volume/i.test(label.err)) fail(4, `docker volume inspect ${volume}: ${tailOf(label.err, 1)}`);
+  if (label.code === 0 && !KEY.test(label.out.trim())) fail(4, `the volume ${volume} is not from testbox; give the box another name`);
+  if (label.out.trim() === key && existsSync(marker) && readFileSync(marker, "utf8") === key) return;
+
+  note(`setup: ${box.setup}`);
+  rmSync(marker, { force: true });
+  const from = join(stage, "setup");
+  mkdirSync(from);
+  for (const path of box.setupFiles) {
+    mkdirSync(dirname(join(from, path)), { recursive: true });
+    copyFileSync(join(stage, "src", path), join(from, path));
+  }
+  if (label.code === 0) await must("docker volume rm", docker("volume", "rm", volume));
+  await must("docker volume create", docker("volume", "create", "--label", `${SETUP_LABEL}=${key}`, volume));
+  container = `testbox-${process.pid}-setup`;
+  const mounts = [`type=bind,src=${from},dst=/src,readonly`, `type=volume,src=${volume},dst=/work`];
+  const timer = deadline(box.minutes);
+  await must("the setup", runArgs(container, tag, true, mounts, SETUP, [box.setup]));
+  clearTimeout(timer);
+  container = "";
+  writeWhole(marker, key);
+};
+
+const pump = async (stream: ReadableStream<Uint8Array>, to: NodeJS.WriteStream): Promise<string> => {
+  const decoder = new TextDecoder();
+  let tail = "";
+  for await (const chunk of stream) {
+    await new Promise<void>(written => to.write(chunk, () => written()));
+    tail = (tail + decoder.decode(chunk, { stream: true })).slice(-TAIL_BYTES);
+  }
+  return tailOf(tail, SUMMARY_LINES);
+};
+
+const options = parse(process.argv.slice(2));
+
+const src = existsSync(options.src) && statSync(options.src).isDirectory() ? realpathSync(options.src) : fail(2, `no such folder: ${options.src}`);
+if (`${home}/`.startsWith(src === "/" ? "/" : `${src}/`)) fail(2, `${src} is or holds the home folder; give a project folder`);
+
+const defaultBox = async (): Promise<string> => {
+  const script = ["scratch-path", "executable_scratch-path"].map(name => join(import.meta.dir, name)).find(path => existsSync(path));
+  if (!script) return fail(2, "no scratch-path next to testbox; give --box <dir>");
+  const scratch = Bun.spawnSync([process.execPath, "--no-env-file", "--config=/dev/null", script], { cwd: src, stdout: "pipe", stderr: "ignore" });
+  return join(scratch.stdout.toString().trim() || fail(2, "scratch-path printed nothing; give --box <dir>"), "testbox");
+};
+
+const { box, dockerfile, config } = readBox(options.box || (await defaultBox()));
+const values = versionsOf(box, src);
+const repo = `testbox-${box.name}`;
+const tag = `${repo}:${sha(JSON.stringify([dockerfile, config, values])).slice(0, 16)}`;
+
+tidy();
+stage = mkdtempSync(join(stages, `${process.pid}-`));
+const staged = join(stage, "src");
+mkdirSync(staged);
+const files = await snapshot(src, options.all, staged);
+if (!files.size) fail(2, `no file to copy from ${src}${options.all ? "" : "; for files that git ignores, give --all"}`);
+for (const path of box.setupFiles) if (!/^(file|exec) /.test(files.get(path) ?? "")) fail(2, `setupFiles: ${path} is not a file in the copy of ${src}`);
+
+const script = sha(readFileSync(import.meta.path));
+const passOf = (image: string): string => join(passes, `${sha(JSON.stringify([script, image, tag, LIMITS, options.command, [...files]]))}.json`);
+
+await checkDocker();
+const built = await imageId(tag);
+if (built && !options.fresh) reuse(passOf(built));
+
+await takeLock({ pid: process.pid, box: box.name, source: src, since: new Date().toLocaleTimeString("sv-SE") });
+await removeLeft();
+await ensureImage(repo, tag, dockerfile, values);
+const image = (await imageId(tag)) || fail(4, `no image ${tag} after the build`);
+saved = passOf(image);
+if (!options.fresh) reuse(saved);
+await ensureSetup(box, repo, tag, image, files);
+
+const mounts = [`type=bind,src=${staged},dst=/src,readonly`, ...(box.setup === undefined ? [] : [`type=volume,src=${repo},dst=/deps,readonly`])];
+container = `testbox-${process.pid}`;
+if (box.network) note("network on (box.json)");
+deadline(box.minutes);
+const proc = Bun.spawn(runArgs(container, tag, box.network, mounts, RUN, options.command), { env: CLEAN, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+child = proc;
+const [out, err, code] = await Promise.all([pump(proc.stdout, process.stdout), pump(proc.stderr, process.stderr), proc.exited]);
+
+if (code === 0) writeWhole(saved, JSON.stringify({ at: Date.now(), out, err } satisfies Pass));
+else rmSync(saved, { force: true });
+process.exit(code);

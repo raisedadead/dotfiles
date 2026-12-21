@@ -185,6 +185,9 @@ test("the real MAINTENANCE.md parses: each row has paths, each ID exists, and ea
   const plan = JSON.parse(out) as { rows: { change: string; paths: string[]; ids: string[] }[]; checks: Record<string, { run: boolean; blocks: string[] }>; unknown: string[] };
   expect(plan.unknown).toEqual([]);
   expect(plan.rows.length).toBeGreaterThan(5);
+  const box = plan.rows.filter(row => row.paths.some(glob => new Bun.Glob(glob).match("dot_config/testbox/rig/box.json"))).flatMap(row => row.ids);
+  expect(box).toContain("M4");
+  expect(box).toContain("G2");
   for (const row of plan.rows) {
     expect(row.paths.length).toBeGreaterThan(0);
     for (const id of row.ids) expect(plan.checks[id]).toBeDefined();

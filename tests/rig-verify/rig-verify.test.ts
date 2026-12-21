@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const RIG_VERIFY = resolve(import.meta.dir, "../../exact_dot_bin/executable_rig-verify");
 
@@ -11,13 +11,22 @@ let stub: string;
 
 const STUB = (name: string) => `#!/bin/sh
 step="${name} $*"
+if [ "${name}" = "testbox" ]; then
+  echo "$*" > "$STUB/testbox"
+  while [ "$1" != "--src" ]; do shift; done
+  step="testbox $2"
+  [ "$2" != "$PWD/dist" ] || step="testbox dist"
+fi
 echo "$PWD | $step" >> "$STUB/calls"
 key=$(echo "$step" | tr ' /' '__')
+[ "$step" != "testbox dist" ] || key=claude_plugin_test_dist
 if [ "$step" = "bun build.ts" ] && [ -d tests ]; then mkdir -p dist && cp -R tests dist/; fi
-if [ "$1 $2" = "plugin test" ] && [ "$3" != "dist" ]; then
-  ls "$3/tests" | grep '\\.test\\.ts$' | tr '\\n' ' ' > "$STUB/selected"
+if [ "${name}" = "testbox" ] && [ "$step" != "testbox dist" ]; then
+  ls "$2/tests" | grep '\\.test\\.ts$' | tr '\\n' ' ' > "$STUB/selected"
   key=claude_plugin_test_copy
 fi
+if [ "${name}" = "testbox" ] && [ -f "$STUB/note" ]; then cat "$STUB/note" >&2; fi
+if [ "${name}" = "testbox" ] && [ -f "$STUB/sleep" ]; then trap 'touch "$STUB/stopped"; exit 143' TERM; touch "$STUB/started"; while :; do sleep 0.05; done; fi
 if [ -f "$STUB/out.$key" ]; then cat "$STUB/out.$key"; fi
 if [ -f "$STUB/fail.$key" ]; then cat "$STUB/fail.$key" >&2; exit 1; fi
 if [ "$step" = "bun record-shfmt.ts" ]; then touch "$STUB/recorded"; fi
@@ -28,12 +37,11 @@ exit 0
 const put = (name: string, text: string) => writeFileSync(join(stub, name), text);
 const key = (step: string) => step.replace(/[ /]/g, "_");
 
-const run = (args: string[] = [mod]) => {
-  const proc = Bun.spawnSync([process.execPath, RIG_VERIFY, ...args], {
-    cwd: root,
-    env: { PATH: `${stub}/bin:${process.env.PATH ?? ""}`, HOME: root, STUB: stub, TMPDIR: join(root, "tmp") },
-  });
-  return { code: proc.exitCode, lines: proc.stdout.toString().trim().split("\n") };
+const env = (more = {}) => ({ PATH: `${stub}/bin:${process.env.PATH ?? ""}`, HOME: root, STUB: stub, TMPDIR: join(root, "tmp"), ...more });
+
+const run = (args: string[] = [mod], more = {}) => {
+  const proc = Bun.spawnSync([process.execPath, join(root, "bin/rig-verify"), ...args], { cwd: root, env: env(more) });
+  return { code: proc.exitCode, lines: proc.stdout.toString().trim().split("\n"), err: proc.stderr.toString() };
 };
 
 const steps = () =>
@@ -43,7 +51,7 @@ const steps = () =>
     .filter(Boolean)
     .map(line => line.split(" | ")[1]);
 
-const CHAIN = ["bun build.ts", "claude plugin test dist", "claude plugin validate dist", "bun check-launcher.ts"];
+const CHAIN = ["bun build.ts", "testbox dist","claude plugin validate dist", "bun check-launcher.ts"];
 
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "rig-verify-")));
@@ -52,9 +60,11 @@ beforeEach(() => {
   mkdirSync(mod);
   mkdirSync(join(root, "tmp"));
   mkdirSync(join(stub, "bin"), { recursive: true });
-  for (const name of ["bun", "claude", "git"]) {
-    writeFileSync(join(stub, "bin", name), STUB(name));
-    chmodSync(join(stub, "bin", name), 0o755);
+  mkdirSync(join(root, "bin"));
+  copyFileSync(RIG_VERIFY, join(root, "bin/rig-verify"));
+  for (const path of [...["bun", "claude", "git"].map(name => join(stub, "bin", name)), join(root, "bin/testbox")]) {
+    writeFileSync(path, STUB(basename(path)));
+    chmodSync(path, 0o755);
   }
   put(`out.${key("claude plugin test dist")}`, "(pass) a test\n\n 739 pass\n 0 fail\nRan 739 tests across 44 files. [30.44s]\n");
 });
@@ -172,7 +182,7 @@ test("with --changed, a changed source runs only its test files", () => {
   expect(code).toBe(0);
   expect(lines[0]).toBe("PARTIAL: Ran 3 tests across 2 files. [1.20s]; run rig-verify without --changed before review");
   expect(selected()).toEqual(["ci.more.test.ts", "ci.test.ts"]);
-  expect(steps().filter(step => !step.startsWith("git "))).toEqual(["bun build.ts", expect.stringMatching(/^claude plugin test \//), "claude plugin validate dist", "bun check-launcher.ts"]);
+  expect(steps().filter(step => !step.startsWith("git "))).toEqual(["bun build.ts", expect.stringMatching(/^testbox \//), "claude plugin validate dist", "bun check-launcher.ts"]);
   expect(readdirSync(join(root, "tmp"))).toEqual([]);
 });
 
@@ -197,6 +207,72 @@ test("with --changed, a change with no mapped test file runs the full suite", ()
   expect(lines[0]).toStartWith("OK: ");
   expect(lines.at(-1)).toBe("changed: src/paths.ts has no test file; ran the full suite");
   expect(steps().filter(step => !step.startsWith("git "))).toEqual(FULL);
+});
+
+test("with --changed, a source with no test file does not force the full suite when another file selected tests", () => {
+  changed("src/register.ts\nsrc/ci.ts\n");
+  const { code, lines } = run([mod, "--changed"]);
+  expect(code).toBe(0);
+  expect(lines[0]).toStartWith("PARTIAL: ");
+  expect(lines.at(-1)).toBe("not covered: src/register.ts");
+  expect(selected()).toEqual(["ci.more.test.ts", "ci.test.ts"]);
+});
+
+test("the tests run through testbox, with the box of the rig and the whole dist", () => {
+  run();
+  expect(readFileSync(join(stub, "testbox"), "utf8").trim()).toBe(`--box ${root}/.config/testbox/rig --src ${mod}/dist --all -- claude plugin test .`);
+  run([mod, "--fresh"], { RIG_VERIFY_BOX: "/other/box" });
+  expect(readFileSync(join(stub, "testbox"), "utf8").trim()).toBe(`--box /other/box --src ${mod}/dist --all --fresh -- claude plugin test .`);
+});
+
+test("a saved pass is named on the first line, and a note of testbox goes to stderr", () => {
+  put("note", "testbox: left out: x\ntestbox: passed 2026-12-21 14:03; no change since that pass\n");
+  const { code, lines, err } = run();
+  expect(code).toBe(0);
+  expect(lines[0]).toBe("OK: Ran 739 tests across 44 files. [30.44s]; saved: passed 2026-12-21 14:03; no change since that pass");
+  expect(err).toBe("testbox: left out: x\n");
+});
+
+test("an error of testbox is the FAIL line, and nothing runs on the Mac instead", () => {
+  put("note", "testbox: waiting: an error of another run\n");
+  put(`fail.${key("claude plugin test dist")}`, "testbox: error: Docker does not answer; run: orb start\n");
+  const { code, lines } = run();
+  expect(code).toBe(1);
+  expect(lines[0]).toBe("FAIL claude plugin test dist: testbox: error: Docker does not answer; run: orb start");
+  rmSync(join(root, "bin/testbox"));
+  expect(run().lines[0]).toBe(`FAIL claude plugin test dist: no testbox in ${root}/bin`);
+  expect(steps()).toEqual(["bun build.ts", "testbox dist", "bun build.ts"]);
+});
+
+test("an error of testbox shows its last 40 log lines", () => {
+  const log = Array.from({ length: 45 }, (_, n) => `  log ${n + 1}`);
+  put(`fail.${key("claude plugin test dist")}`, `${log.join("\n")}\ntestbox: error: the image build failed (exit 1)\n`);
+  const { code, lines } = run();
+  expect(code).toBe(1);
+  expect(lines[0]).toBe("FAIL claude plugin test dist: testbox: error: the image build failed (exit 1)");
+  expect(lines.slice(3)).toEqual(log.slice(-40));
+});
+
+test("SIGTERM reaches testbox", async () => {
+  put("sleep", "");
+  const proc = Bun.spawn([process.execPath, join(root, "bin/rig-verify"), mod], { cwd: root, env: env(), stdout: "ignore", stderr: "ignore" });
+  for (let i = 0; i < 200 && !existsSync(join(stub, "started")); i++) await Bun.sleep(20);
+  proc.kill("SIGTERM");
+  expect(await proc.exited).toBe(143);
+  expect(existsSync(join(stub, "stopped"))).toBe(true);
+});
+
+test("--help and an unknown argument print the usage and run nothing", () => {
+  const help = run(["--help"]);
+  expect(help.code).toBe(0);
+  expect(help.lines[0]).toStartWith("usage: rig-verify ");
+  expect(help.lines.join("\n")).toContain("RIG_VERIFY_BOX");
+  for (const args of [["--nope"], ["-x", mod], [mod, "other"]]) {
+    const { code, lines } = run(args);
+    expect(code).toBe(2);
+    expect(lines[1]).toStartWith("usage: rig-verify ");
+  }
+  expect(steps()).toEqual([]);
 });
 
 test("with --changed, a changed file that is not a source or test file runs the full suite", () => {
