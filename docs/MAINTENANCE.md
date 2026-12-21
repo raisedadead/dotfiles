@@ -25,10 +25,10 @@ flowchart LR
 | Claude validator or formatter registry                                                                | `dot_claude/mods/rig/src/{validators,formatters}.*`                                                                                                                                                                      | M4                                                                      |
 | Claude plugin or MCP server                                                                           | `dot_claude/.settings.managed.json` `dot_claude/modify_settings.json` `modify_private_dot_claude.json` `tests/modify-claude-json/**`                                                                                     | M1 to M3, then `bun test ./tests/modify-claude-json`                    |
 | Doctor or bootstrap                                                                                   | `exact_dot_bin/executable_chezmoi-claude-*` `exact_dot_bin/executable_claude-flag-audit.sh` `tests/doctor/**`                                                                                                            | M1, then `bun test ./tests/doctor`                                      |
-| Oh My Pi private source                                                                                 | `dot_omp` `dot_omp/**`                                                                                                                                                                                                   | S2, O1 and O2 as applicable                                             |
-| Oh My Pi preferences merge and deployment                                                              | `.chezmoiignore` `dot_omp` `dot_omp/private_agent/{.config.managed.yml,modify_private_config.yml}` `dot_omp/test/config.test.ts`                                                                                            | O3                                                                      |
-| Oh My Pi delivery policy and supervisor guard | `dot_omp` `dot_omp/private_agent/private_RULES.md` `dot_omp/private_agent/private_supervisor.md` `dot_omp/private_agent/private_extensions/private_supervisor.ts` `dot_omp/test/guard.test.ts` | O2, O4 |
-| Oh My Pi Rex integration | `dot_omp/private_agent/private_extensions/private_rex/**` `dot_omp/test/rex-*.test.ts` `dot_config/exact_zsh/rex.zsh` | O5 |
+| Oh My Pi private source                                                                               | `dot_omp` `dot_omp/**`                                                                                                                                                                                                   | S2, O1 and O2 as applicable                                             |
+| Oh My Pi preferences merge and deployment                                                             | `.chezmoiignore` `dot_omp` `dot_omp/private_agent/{.config.managed.yml,modify_private_config.yml}` `dot_omp/test/config.test.ts`                                                                                         | O3                                                                      |
+| Oh My Pi delivery policy and supervisor guard                                                         | `dot_omp` `dot_omp/private_agent/private_RULES.md` `dot_omp/private_agent/private_supervisor.md` `dot_omp/private_agent/private_extensions/{private_supervisor,private_todo-reminder}.ts` `dot_omp/test/guard.test.ts`   | O2, O4                                                                  |
+| Oh My Pi Rex integration                                                                              | `dot_omp` `dot_omp/private_agent/private_extensions/private_rex/**` `dot_omp/test/rex-*.test.ts` `dot_config/exact_zsh/rex.zsh`                                                                                          | O5                                                                      |
 | Pi config                                                                                             | `dot_pi` `dot_pi/**`                                                                                                                                                                                                     | S2                                                                      |
 | Shell, terminal, editor, or desktop                                                                   | `dot_zshenv` `dot_bash*` `dot_nanorc` `dot_gitconfig` `empty_dot_hushlogin` `dot_config/**` `Library/**` `tests/switcher/**`                                                                                             | T1 to T13 that apply                                                    |
 | Rex config, helpers, or app settings                                                                  | `dot_config/rex/**` `tests/rex/**` `run_*rex*`                                                                                                                                                                           | R1                                                                      |
@@ -152,11 +152,17 @@ Expected: Exit 0.
 
 ### O5: OMP Rex integration
 
-Run the focused source checks from the parent root with the private submodule initialized:
+Run from the parent root. The tests need `HOME` to find the scratch folder.
 
 ```sh
-cd dot_omp && env -i PATH="$PATH" bun --no-env-file --config=/dev/null --no-install test ./test/rex-*.test.ts
+if [ ! -f dot_omp/test/rex-workflow.test.ts ]; then
+  echo "Unavailable: dot_omp/test/rex-workflow.test.ts (private OMP source required)" >&2
+  exit 1
+fi
+cd dot_omp && env -i HOME="$HOME" PATH="$PATH" bun --no-env-file --config=/dev/null --no-install test ./test/rex-*.test.ts
 ```
+
+Expected: Exit 0.
 
 For deployment, copy the named source files, the parent `.chezmoiignore`, and the private OMP manifest (the macOS gate) into an isolated chezmoi source. Use an empty disposable home, config, state, and cache; exclude scripts. Apply the named parent directories nonrecursively, including the exact `.omp/agent/extensions/rex/` directory, before applying named files on a clean destination. Verify the seven exact leaves are byte-identical to source, mode `0600`, within that `0700` directory. Confirm extra and nested files, docs, and tests are excluded. If testing foreground handoff, verify `.config/zsh/rex.zsh` maps to the managed shell source unchanged; syntax-check it and `.zshrc`, then check the wrapper is present only with its Rex and receipt prerequisites. This does not launch a child or connect to Rex.
 

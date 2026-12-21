@@ -164,6 +164,8 @@ test.each([
   [".chezmoiignore", "O3", "config", "O4", ["X1"]],
   ["dot_omp/private_agent/.config.managed.yml", "O3", "config", "O4", ["O1", "O2"]],
   ["dot_omp/private_agent/private_extensions/private_supervisor.ts", "O4", "guard", "O3", ["O1", "O2"]],
+  ["dot_omp/private_agent/private_extensions/private_todo-reminder.ts", "O4", "guard", "O3", ["O1", "O2"]],
+  ["dot_omp/private_agent/private_extensions/private_rex/private_receipt.ts", "O5", "rex-workflow", "O4", ["O1", "O2"]],
 ] as const)("selects only the relevant source check for %s and reports a missing entrypoint", (path, selected, entrypoint, other, manual) => {
   put(repo, "docs/MAINTENANCE.md", readFileSync(join(REPO, "docs/MAINTENANCE.md"), "utf8"));
   commit(repo, "use real maintenance table");
@@ -188,7 +190,7 @@ test("the real MAINTENANCE.md parses: each row has paths, each ID exists, and ea
     for (const id of row.ids) expect(plan.checks[id]).toBeDefined();
   }
   const runs = Object.entries(plan.checks).filter(([, check]) => check.run);
-  expect(runs.map(([id]) => id).sort()).toEqual(["G1", "G2", "M2", "O3", "O4", "S1", "S2", "T1", "T2"]);
+  expect(runs.map(([id]) => id).sort()).toEqual(["G1", "G2", "M2", "O3", "O4", "O5", "S1", "S2", "T1", "T2"]);
   for (const [, check] of runs) {
     for (const block of check.blocks) expect(Bun.spawnSync(["bash", "-n", "-c", block]).exitCode).toBe(0);
   }

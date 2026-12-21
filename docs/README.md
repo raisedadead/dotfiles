@@ -133,6 +133,8 @@ An implementation job you authorize while present gets one job worktree. Sol mak
 
 The native integration is for the main interactive OMP session on macOS. To stage or install it, preview only the named `~/.omp/agent/extensions/rex/{index,client,names,tabs,events,observe,receipt}.ts` files and any changed supervisor or worker guidance. Foreground handoff also needs the optional managed `~/.config/zsh/rex.zsh` wrapper, `/opt/homebrew/bin/bun`, and a fresh interactive Rex zsh outside tmux. Rex controls need a trusted local Rex CLI and server; scoped vendor workflows use the installed Rex skill.
 
+A command run through `omp-run` does not get `BUN_*`, `JSC_*`, `DYLD_*`, `LD_*`, `SSLKEYLOGFILE`, or the `NODE_*` variables that [rex.zsh](../dot_config/exact_zsh/rex.zsh) unsets, and it gets `DO_NOT_TRACK=1`. To set one for the command, use `omp-run -- env NAME=value command`.
+
 Use [O5](MAINTENANCE.md#o5-omp-rex-integration) for the isolated install first. The operator applies only the named targets. If `~/.omp/agent/extensions/rex/` is absent, include creation of that exact private directory in the approval scope; apply the directory with `--recursive=false` before applying its seven files and verify its resulting mode is `0700`. On rollback, remove only the approved trial files and remove the new directory only if empty; preserve unrelated contents.
 
 Start a fresh main OMP TUI for a fresh trial. To continue an existing conversation instead, restart OMP and use the exact-session resume above. Verify the intended supervisor and guard in that process; `/rex help` in a verified local Rex pane checks command discovery, not watch or foreground handoff behavior.
