@@ -193,9 +193,9 @@ Claude Code reads `AGENTS.md` only when no `CLAUDE.md` is in the folder or above
 `dot_agents/` links four pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
 
 - `CORE.md`: the rules that every agent can import.
-- `HABITS.md`: the work habits for Claude Code and Pi.
+- `HABITS.md`: the work habits for Claude Code.
 - `JOB.md`: the job steps that `rig-worktree` prints.
-- `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code and Oh My Pi.
+- `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
 Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
@@ -293,13 +293,13 @@ Worker defaults do not configure global model routing or sign in to a provider. 
 
 ## Pi
 
-The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `mcp.json`, `agents/`, `extensions/`, `rules/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions. `agent/AGENTS.md.tmpl` puts the text of `CORE.md` and `HABITS.md` from `dot_claude/shared/` above Pi's own lines, because Pi has no import.
+The private `dot_pi/` submodule owns the Pi agent files that deploy to `~/.pi`: `RIG.md` and, under `agent/`, `AGENTS.md`, `mcp.json`, `extensions/` and `themes/`. `agent/modify_settings.json` merges the managed keys into `~/.pi/agent/settings.json` and keeps the keys that Pi writes itself, such as `deviceId` and the changelog versions. `AGENTS.md` is a plain file that points to the shared `WORKSPACE.md`.
 
-[.chezmoiignore](../.chezmoiignore) allows only those paths. The source does not own `auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, `bin/`, `npm/`, `install/`, `pi-web-access/` or `skills/`: they hold credentials, caches and installed state. Capture a changed file with `chezmoi add`, commit in `dot_pi/`, then bump the gitlink (see [Private submodules](#private-submodules)).
+[.chezmoiignore](../.chezmoiignore) allows only those paths and the old ones that [.chezmoiremove](../.chezmoiremove) removes, because chezmoi does not remove an ignored path. The source does not own `auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, `bin/`, `npm/`, `install/`, `pi-web-access/` or `skills/`: they hold credentials, caches and installed state. Capture a changed file with `chezmoi add`, commit in `dot_pi/`, then bump the gitlink (see [Private submodules](#private-submodules)).
 
 ## ego lite
 
-ego lite is the default browser of Claude Code, Oh My Pi and Pi. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command. The Claude and Pi rules set the default. Oh My Pi finds the skill in `~/.agents/skills`.
+ego lite is the default browser of Claude Code and Oh My Pi. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command. The Claude rules set the default. Oh My Pi and Pi find the skill in `~/.agents/skills`.
 
 The app writes these items when it starts, and it has no setting to stop this ([citrolabs/ego-lite#428](https://github.com/citrolabs/ego-lite/issues/428)). It replaces other content at the skill paths, so do not put your own skill there.
 
