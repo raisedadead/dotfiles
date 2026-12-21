@@ -190,11 +190,12 @@ Claude Code reads `AGENTS.md` only when no `CLAUDE.md` is in the folder or above
 
 ### Shared agent pages
 
-`dot_agents/` links three pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
+`dot_agents/` links four pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
 
 - `CORE.md`: the rules that every agent can import.
 - `HABITS.md`: the work habits for Claude Code and Pi.
 - `JOB.md`: the job steps that `rig-worktree` prints.
+- `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code and Oh My Pi.
 
 Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
