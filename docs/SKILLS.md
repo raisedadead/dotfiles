@@ -22,6 +22,7 @@ Follow the order. A design skill that you read after the code exists can only cr
 - `cmd-watch-pane` watches a Rex pane.
 - `cmd-audit-scratchpad` proposes a cleanup of `.scratchpad/`.
 - `cmd-ghsa` drafts a freeCodeCamp security advisory.
+- `cmd-testbox` moves the tests of a project into the capped container.
 - `rig-plan` writes a plan and gets it checked. For large work in a repo with `.scratchpad/dossier/`, `dossier:plan` drives the plan.
 - `rig-cards` holds the command rules for a Run card and a card for a PR to merge.
 - `rig-tailnet` holds the route to the work hosts and clusters.
