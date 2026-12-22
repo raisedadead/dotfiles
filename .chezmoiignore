@@ -100,7 +100,6 @@ Library
 {{- end }}
 {{- if not (stat (joinPath .chezmoi.sourceDir "dot_claude/CLAUDE.md")) }}
 .agents/CORE.md
-.agents/HABITS.md
 .agents/JOB.md
 .agents/WORKSPACE.md
 .agents/skills/rex

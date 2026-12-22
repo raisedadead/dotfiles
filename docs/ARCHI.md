@@ -157,7 +157,7 @@ Claude Code owns its own kernel and runtime, separate from the Oh My Pi rig. [do
 | [dot_claude/.settings.managed.json](../dot_claude/.settings.managed.json)           | Hook wiring, plugins, MCP declarations, settings                             |
 | [mods/rig](../dot_claude/mods/rig/), [RIG.md](../dot_claude/RIG.md)                 | Rig mod: hooks, gates, guard, write approval, checks, open items, statusline |
 | [dot_claude/CLAUDE.md](../dot_claude/CLAUDE.md), [rules](../dot_claude/rules/)      | Kernel and path-scoped instructions                                          |
-| [shared](../dot_claude/shared/)                                                     | The pages that agents share, and `HABITS.md`, which only Claude Code uses    |
+| [shared](../dot_claude/shared/)                                                     | The pages that agents share                                                  |
 | [skills](../dot_claude/skills/)                                                     | Reusable work; the helper agents ship in the whetstone plugin                |
 | [rtk config.toml](../Library/private_Application%20Support/private_rtk/config.toml) | RTK filters and hook exclusions                                              |
 
@@ -175,10 +175,9 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 
 ### Shared agent pages
 
-`dot_agents/` links four pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
+`dot_agents/` links three pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
 
 - `CORE.md`: the tenets, then how to work with the operator. Claude Code and the main agent of Oh My Pi read all of it. Pi gets only the first section, "Tenets". The workers of Oh My Pi do not read it.
-- `HABITS.md`: the work habits for Claude Code.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
