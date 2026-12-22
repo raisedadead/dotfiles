@@ -80,6 +80,7 @@ tests
 {{- end }}
 {{- if ne .chezmoi.os "darwin" }}
 Library
+.local
 .1password
 .config/1Password
 .config/aerospace
