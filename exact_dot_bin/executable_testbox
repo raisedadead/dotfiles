@@ -20,13 +20,15 @@ const VERSION_WAIT_MS = 15_000;
 const LOCK_BUSY = 75;
 const MINUTES = 30;
 const MAX_MINUTES = 120;
+const BUILD_MINUTES = 10;
 const TIMED_OUT = 124;
 const TOOL = /^[A-Za-z0-9][\w.-]*$/;
 const KEY = /^[0-9a-f]{64}$/;
 const PLAIN = /^(\.git|\.scratchpad)$/i;
-const OPEN_ENV = /^\.env\.(example|sample|template)$/i;
+const OPEN_NAMES = [/^\.env\.(example|sample)$/, /^id_(rsa|dsa|ecdsa|ed25519).*\.pub$/, /^(ca|cacert|cert|chain|fullchain)\.pem$/];
+const TRACKED_SAMPLES = ":(glob,icase)**/sample.env";
 const SECRET_NAMES = [
-  /^\.env/, /\.env$/, /^\.dev\.vars/, /^\.(npmrc|netrc|pypirc|git-credentials)$/, /^credentials(\.json)?$/, /^age-identity\.txt$/,
+  /^\.env/, /\.env$/, /^\.dev\.vars/, /^\.(npmrc|netrc|pypirc|git-credentials)$/, /^\.?credentials(\.json)?$/, /^age-identity\.txt$/,
   /^\.(ssh|gnupg|aws|kube|docker)$/, /^id_(rsa|dsa|ecdsa|ed25519)/, /\.tfstate(\.|$)/, /\.(tfvars|pem|key|pkcs8|p12|pfx|age)$/,
 ];
 const RUN = 'if [ -d /deps ]; then cp -a /deps/. /work/ || exit 1; fi; cp -R /src/. /work/ && exec "$@"';
@@ -50,7 +52,9 @@ const USAGE = [
   "  setup       a shell command that runs once, with a network",
   "  setupFiles  the only files that setup gets; it runs again when they change",
   '  versions    {"NAME": "tool"}: runs `tool --version` on the Mac, and gives the',
-  "              output to the Dockerfile as the build argument NAME",
+  "              output to the Dockerfile as the build argument NAME. It runs in an",
+  "              empty folder, so it does not see a version that the project pins:",
+  "              put that one in the Dockerfile. A tool in the source is not run.",
   "",
   "Put no secret in Dockerfile or box.json: the image keeps what they hold.",
   "",
@@ -58,7 +62,7 @@ const USAGE = [
   "  2    a wrong argument, box or source",
   "  3    Docker does not answer",
   "  4    the image build or the setup failed",
-  "  124  the run reached its time limit",
+  `  124  the run, the setup or the image build (${BUILD_MINUTES} minutes) reached its time limit`,
 ];
 
 const home = realpathSync(process.env.HOME || "/");
@@ -87,10 +91,10 @@ const stop = (code: number): never => {
   if (container) Bun.spawnSync(docker("rm", "--force", "--volumes", container), { env: CLEAN, stdout: "ignore", stderr: "ignore" });
   return process.exit(code);
 };
-const deadline = (minutes: number) =>
+const deadline = (minutes: number, result = "the container is removed") =>
   setTimeout(() => {
     if (saved) rmSync(saved, { force: true });
-    note(`error: no end after ${minutes} ${minutes === 1 ? "minute" : "minutes"}; the container is removed`);
+    note(`error: no end after ${minutes} ${minutes === 1 ? "minute" : "minutes"}; ${result}`);
     stop(TIMED_OUT);
   }, minutes * 60_000);
 process.on("SIGHUP", () => stop(129));
@@ -179,23 +183,23 @@ const readBox = (dir: string): { box: Box; dockerfile: string; config: string } 
   return { box: { name, network, minutes, setup, setupFiles, versions: tools }, dockerfile, config };
 };
 
-const pathOutside = (folder: string): string =>
-  CLEAN.PATH.split(":")
-    .filter(dir => isAbsolute(dir) && existsSync(dir) && !plain(`${realpathSync(dir)}/`).startsWith(plain(`${folder}/`)))
-    .join(":");
-
-const versionsOf = (box: Box, cwd: string): string[] => {
-  const PATH = pathOutside(cwd);
+const versionsOf = (box: Box, source: string, cwd: string): string[] => {
+  const outside = (path: string): boolean => !plain(`${realpathSync(path)}/`).startsWith(plain(`${source}/`));
+  const dirs = CLEAN.PATH.split(":").filter(dir => isAbsolute(dir) && existsSync(dir) && outside(dir));
+  const PATH = dirs.join(":");
   return Object.entries(box.versions).map(([key, tool]) => {
-    const found = Bun.which(tool, { PATH });
-    if (!found) return fail(2, `versions.${key}: no ${tool} on PATH`);
+    const found = dirs.map(dir => Bun.which(tool, { PATH: dir })).find(path => path && outside(path));
+    if (!found) return fail(2, `versions.${key}: no ${tool} on PATH outside ${source}`);
     const ran = Bun.spawnSync([found, "--version"], { cwd, env: { ...CLEAN, PATH }, stdout: "pipe", stderr: "ignore", timeout: VERSION_WAIT_MS });
     const value = ran.stdout.toString().trim();
     return ran.exitCode === 0 && value ? `${key}=${value}` : fail(2, `versions.${key}: ${tool} --version gave no value (exit ${ran.exitCode})`);
   });
 };
 
-const isSecret = (name: string): boolean => !OPEN_ENV.test(name) && SECRET_NAMES.some(rule => rule.test(name.toLowerCase()));
+const isSecret = (name: string): boolean => {
+  const matches = (rule: RegExp) => rule.test(name.toLowerCase());
+  return !OPEN_NAMES.some(matches) && SECRET_NAMES.some(matches);
+};
 
 const walk = (dir: string, prefix = ""): string[] =>
   readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap(entry => {
@@ -204,13 +208,20 @@ const walk = (dir: string, prefix = ""): string[] =>
     return PLAIN.test(entry.name) || isSecret(entry.name) ? [path] : walk(dir, `${path}/`);
   });
 
+const gitIn = (src: string, ...args: string[]) => quiet(["git", "-c", "core.fsmonitor=false", "-C", src, ...args]);
+
 const listFiles = async (src: string, all: boolean): Promise<string[]> => {
   if (all) return walk(src);
-  const repo = await quiet(["git", "-C", src, "rev-parse", "--is-inside-work-tree"]);
+  const repo = await gitIn(src, "rev-parse", "--is-inside-work-tree");
   if (repo.code !== 0) return walk(src);
-  const listed = await quiet(["git", "-C", src, "ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  const listed = await gitIn(src, "ls-files", "-z", "--cached", "--others", "--exclude-standard");
   if (listed.code !== 0) fail(2, `git ls-files in ${src}: ${listed.err.trim()}`);
   return [...new Set(listed.out.split("\0").filter(Boolean))];
+};
+
+const trackedSamples = async (src: string): Promise<Set<string>> => {
+  const listed = await gitIn(src, "ls-files", "-z", "--cached", "--", TRACKED_SAMPLES);
+  return new Set(listed.code === 0 ? listed.out.split("\0").filter(Boolean) : []);
 };
 
 // The Mac file system ignores letter case and Unicode form, so git and realpath can spell one folder in two ways.
@@ -221,11 +232,12 @@ const snapshot = async (src: string, all: boolean, dest: string): Promise<Map<st
   const hashes = new Map<string, string>();
   const secrets: string[] = [];
   const parents = new Map<string, boolean>();
+  const samples = await trackedSamples(src);
 
   for (const path of (await listFiles(src, all)).sort()) {
     const parts = path.split("/").filter(Boolean);
     if (parts.some(part => PLAIN.test(part))) continue;
-    if (parts.some(isSecret)) {
+    if ((samples.has(path) ? parts.slice(0, -1) : parts).some(isSecret)) {
       secrets.push(path);
       continue;
     }
@@ -345,7 +357,9 @@ const ensureImage = async (repo: string, tag: string, dockerfile: string, values
   if (await imageId(tag)) return;
   note(`building the image ${tag}`);
   const args = values.flatMap(value => ["--build-arg", value]);
+  const timer = deadline(BUILD_MINUTES, "the image build is stopped");
   await must("the image build", docker("buildx", "build", "--builder", CONTEXT, "--load", "--tag", tag, ...args, "-"), dockerfile);
+  clearTimeout(timer);
   const old = words(await must("docker image ls", docker("image", "ls", "--format", "{{.Repository}}:{{.Tag}}", repo))).filter(name => name.startsWith(`${repo}:`) && name !== tag);
   if (old.length) await quiet(docker("image", "rm", ...old));
 };
@@ -410,12 +424,15 @@ const defaultBox = async (): Promise<string> => {
 };
 
 const { box, dockerfile, config } = readBox(options.box || (await defaultBox()));
-const values = versionsOf(box, src);
-const repo = `testbox-${box.name}`;
-const tag = `${repo}:${sha(JSON.stringify([dockerfile, config, values])).slice(0, 16)}`;
 
 tidy();
 stage = mkdtempSync(join(stages, `${process.pid}-`));
+const empty = join(stage, "empty");
+mkdirSync(empty);
+const values = versionsOf(box, src, empty);
+const repo = `testbox-${box.name}`;
+const tag = `${repo}:${sha(JSON.stringify([dockerfile, config, values])).slice(0, 16)}`;
+
 const staged = join(stage, "src");
 mkdirSync(staged);
 const files = await snapshot(src, options.all, staged);

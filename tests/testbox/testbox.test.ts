@@ -24,6 +24,7 @@ case "$1 $2" in
   "image ls") cat "$stub/images" 2>/dev/null; exit 0 ;;
   "buildx build")
     cat > "$stub/dockerfile"
+    [ ! -f "$stub/build.sleep" ] || exec sleep "$(cat "$stub/build.sleep")"
     [ ! -f "$stub/build.fail" ] || { echo "no such package" >&2; exit 1; }
     while [ $# -gt 0 ]; do [ "$1" != "--tag" ] || echo "$2" >> "$stub/images"; shift; done ;;
   "ps "*) cat "$stub/left" 2>/dev/null; exit 0 ;;
@@ -73,6 +74,16 @@ const runs = () =>
 const files = (n = 0) => text(`files.${n}`).trim().split("\n");
 const after = (argv: string[], flag: string) => argv[argv.indexOf(flag) + 1];
 const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: src, env: env() });
+const timed = async (speed: number) => {
+  const preload = join(root, "clock.ts");
+  write(preload, `import { appendFileSync } from "node:fs";
+const real = globalThis.setTimeout;
+globalThis.setTimeout = ((done: () => void, ms: number) => { appendFileSync("${stub}/deadline", ms + "\\n"); return real(done, ms / ${speed}); }) as typeof setTimeout;
+`);
+  const proc = Bun.spawn([process.execPath, "--preload", preload, TESTBOX, "--box", box, "--fresh", "true"], { cwd: src, env: env(), stdout: "ignore", stderr: "pipe" });
+  const err = await new Response(proc.stderr).text();
+  return { code: await proc.exited, err };
+};
 const until = async (ready: () => boolean) => {
   for (let i = 0; i < 200 && !ready(); i++) await Bun.sleep(20);
   expect(ready()).toBe(true);
@@ -188,13 +199,16 @@ test("network true opens the network of the command, and each run says so", asyn
 });
 
 const LEFT_OUT = [
-  ".env", ".env.local", ".envrc", "prod.env", ".dev.vars", ".npmrc", ".netrc", ".git-credentials", ".pypirc",
-  "credentials", "credentials.json", "main.tfstate", "main.tfstate.backup", "prod.tfvars",
+  ".env", ".env.local", ".env.template", ".envrc", "prod.env", "sample.env", ".dev.vars", ".npmrc", ".netrc", ".git-credentials", ".pypirc",
+  "credentials", "credentials.json", ".credentials.json", "main.tfstate", "main.tfstate.backup", "prod.tfvars",
   "a.pem", "a.key", "a.pkcs8", "a.p12", "age-identity.txt",
   "id_rsa", "id_rsa_work", "id_dsa_work", "id_ecdsa_work", "id_ed25519_work",
   ".kube/config", ".docker/config.json", ".ssh/known_hosts", ".aws/config",
 ];
-const LET_IN = [".env.example", ".env.sample", ".env.template", "environment.ts", "credentials.ts", "keys.ts"];
+const LET_IN = [
+  ".env.example", ".env.sample", "environment.ts", "credentials.ts", "keys.ts",
+  "id_rsa.pub", "id_ed25519_work.pub", "ca.pem", "cacert.pem", "cert.pem", "chain.pem", "fullchain.pem",
+];
 
 test.each(LEFT_OUT)("%s stays out of the container", async path => {
   write(join(src, "deep", path), "x");
@@ -208,6 +222,18 @@ test.each(LET_IN)("%s goes in", async path => {
   const { err } = await go("true");
   expect(files().sort()).toEqual(["./a.txt", `./${path}`].sort());
   expect(err).not.toContain("left out");
+});
+
+test("a file monitor that the project sets does not run", async () => {
+  git("init", "-q");
+  git("add", "a.txt");
+  tool(join(root, "monitor"), `touch ${root}/ran`);
+  git("config", "core.fsmonitor", join(root, "monitor"));
+  git("ls-files", "--others");
+  expect(existsSync(join(root, "ran"))).toBe(true);
+  rmSync(join(root, "ran"));
+  expect((await go("true")).code).toBe(0);
+  expect(existsSync(join(root, "ran"))).toBe(false);
 });
 
 test("a file below a folder that became a link out of the source stays out", async () => {
@@ -236,27 +262,47 @@ test("an uncaught error leaves no copy of the source", async () => {
 });
 
 test("a run past its deadline exits 124, removes the container and saves nothing", async () => {
-  const preload = join(root, "clock.ts");
-  write(preload, `import { appendFileSync } from "node:fs";
-const real = globalThis.setTimeout;
-globalThis.setTimeout = ((done: () => void, ms: number) => { appendFileSync("${stub}/deadline", ms + "\\n"); return real(done, ms / 60); }) as typeof setTimeout;
-`);
-  const timed = async () => {
-    const proc = Bun.spawn([process.execPath, "--preload", preload, TESTBOX, "--box", box, "--fresh", "true"], { cwd: src, env: env(), stdout: "ignore", stderr: "pipe" });
-    const err = await new Response(proc.stderr).text();
-    return { code: await proc.exited, err };
-  };
-  expect((await timed()).code).toBe(0);
-  expect(text("deadline")).toBe("1800000\n");
+  expect((await timed(60)).code).toBe(0);
+  expect(text("deadline").trim().split("\n").at(-1)).toBe("1800000");
   config({ name: "demo", minutes: 1 });
-  expect((await timed()).code).toBe(0);
+  expect((await timed(60)).code).toBe(0);
   expect(readdirSync(join(state, "passes"))).toHaveLength(2);
   put("sleep", "30");
-  const { code, err } = await timed();
+  const { code, err } = await timed(60);
   expect(code).toBe(124);
   expect(err.trim().split("\n")).toEqual(["testbox: error: no end after 1 minute; the container is removed"]);
   expect(calls("rm ").at(-1)).toContain(after(runs().at(-1) ?? [], "--name") ?? "no name");
   expect(readdirSync(join(state, "passes"))).toHaveLength(1);
+});
+
+test("an image build past 10 minutes exits 124, names the build and frees the lock", async () => {
+  put("build.sleep", "30");
+  const { code, err } = await timed(600);
+  expect(code).toBe(124);
+  expect(text("deadline")).toBe("600000\n");
+  expect(err.trim().split("\n").at(-1)).toBe("testbox: error: no end after 10 minutes; the image build is stopped");
+  expect(runs()).toHaveLength(0);
+  rmSync(join(stub, "build.sleep"));
+  const next = await go("true");
+  expect(next.code).toBe(0);
+  expect(next.err).not.toContain("waiting");
+});
+
+test("the time limit of the build ends with the build", async () => {
+  put("sleep", "2");
+  expect((await timed(600)).code).toBe(0);
+  expect(text("deadline")).toBe("600000\n1800000\n");
+});
+
+test("a sample.env goes in only when git tracks it", async () => {
+  git("init", "-q");
+  for (const path of ["sample.env", "deep/sample.env", ".ssh/sample.env", "new/sample.env"]) write(join(src, path), "x");
+  git("add", "-f", "a.txt", "sample.env", "deep/sample.env", ".ssh/sample.env");
+  for (const [n, all] of [[], ["--all"]].entries()) {
+    const { err } = await go("--fresh", ...all, "true");
+    expect(files(n)).toEqual(["./a.txt", "./deep/sample.env", "./sample.env"]);
+    expect(err).toContain("new/sample.env");
+  }
 });
 
 test("in git, only the listed files go in, and never an env file, a key or the scratchpad", async () => {
@@ -323,15 +369,21 @@ test("a version tool that is missing, fails or prints nothing is an error", asyn
 });
 
 test("a version tool gets only --version and a clean environment, and never comes from the source folder", async () => {
-  config({ name: "demo", versions: { V: "vtool" } });
-  tool(join(src, "vtool"), `touch ${root}/ran; echo 6.6.6`);
-  tool(join(src, "sub/vtool"), `touch ${root}/ran; echo 6.6.6`);
-  const path = `.::${src}:${src}/sub:${env().PATH}`;
+  config({ name: "demo", versions: { V: "demo-tool" } });
+  tool(join(src, "demo-tool"), `touch ${root}/ran; echo 6.6.6`);
+  tool(join(src, "sub/demo-tool"), `touch ${root}/ran; echo 6.6.6`);
+  let path = `.::${src}:${src}/sub:${env().PATH}`;
   const start = () => Bun.spawn([process.execPath, TESTBOX, "--box", box, "true"], { cwd: src, env: { ...env(), PATH: path }, stdout: "ignore", stderr: "ignore" }).exited;
   expect(await start()).toBe(2);
-  tool(join(root, "bin/vtool"), `echo "$PWD|$*|$ONLY_ON_THE_MAC"`);
+  symlinkSync(join(src, "sub/demo-tool"), join(root, "bin/hop"));
+  symlinkSync(join(root, "bin/hop"), join(root, "bin/demo-tool"));
+  expect(await start()).toBe(2);
+  tool(join(root, "later/demo-tool"), `echo "$PWD|$(ls -A | wc -l | tr -d ' ')|$*|$ONLY_ON_THE_MAC"`);
+  path += `:${root}/later`;
   expect(await start()).toBe(0);
-  expect(calls("buildx build")[0]).toContain(`--build-arg V=${src}|--version| `);
+  const [, cwd = "", rest = ""] = /--build-arg V=([^|]*)\|(\S*) /.exec(calls("buildx build")[0] ?? "") ?? [];
+  expect(cwd).toStartWith(`${state}/stage/`);
+  expect(rest).toBe("0|--version|");
   expect(existsSync(join(root, "ran"))).toBe(false);
 });
 
