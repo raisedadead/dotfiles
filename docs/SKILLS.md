@@ -20,7 +20,7 @@ They are in `dot_claude/skills/`, and the description of each skill says what it
 
 ## Change behaviour
 
-1. `whetstone:tdd-cycle` drives. In a live dossier, `dossier:build` drives.
+1. Write the test first, as the Claude Code kernel says. In a live dossier, `dossier:build` drives.
 1. On a JavaScript or TypeScript change, `whetstone:anti-slop` runs inside the job of the skill that drives.
 1. Run one `whetstone:reviewer` before the push. Run `/code-review` when the operator asks.
 
@@ -46,7 +46,7 @@ They are in `dot_claude/skills/`, and the description of each skill says what it
 ## Check a claim or write a report
 
 - `whetstone:research-report` writes a report and checks its claims with the `verify-claims` workflow. `whetstone:html-report` renders a report.
-- `dossier:verify` checks a version or other fact that can be stale.
+- For a fact check, `whetstone:gatherer` reads the source and the `verify-claims` workflow checks the claims.
 - `whetstone:skill-smith` lints a `SKILL.md`.
 
 ## Harden a boundary
