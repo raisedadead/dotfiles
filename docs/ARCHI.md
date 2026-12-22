@@ -235,6 +235,7 @@ Check: [G2](MAINTENANCE.md#g2-job-scripts).
 
 [dot_omp/RIG.md](../dot_omp/RIG.md) (private) describes the prompts, the guard, the workers and the Rex integration. [README.md](README.md#oh-my-pi) holds the daily steps.
 
+- Oh My Pi has its own steps to commit and land. "Git and GitHub" in `dot_omp/private_agent/private_RULES.md` holds them.
 - Homebrew owns the `omp` binary.
 - `dot_omp/private_agent/.config.managed.yml` owns the managed settings. `modify_private_config.yml` merges them into `~/.omp/agent/config.yml` on macOS and keeps the other settings.
 - Model routing, credentials, consent state, sessions and installed plugins stay local. Neither `.omp` nor `agent` is an exact directory.
@@ -242,7 +243,7 @@ Check: [G2](MAINTENANCE.md#g2-job-scripts).
 
 ## Pi
 
-[dot_pi/RIG.md](../dot_pi/RIG.md) (private) lists the managed files and describes the gate.
+[dot_pi/RIG.md](../dot_pi/RIG.md) (private) lists the managed files and describes the gate. Pi has its own steps to commit and land. "Git" in `dot_pi/agent/AGENTS.md.tmpl` holds them.
 
 If `dot_claude/shared/CORE.md` is absent, chezmoi ignores all of `.pi`, also the gate `gate.ts`. To deploy a new file, allow its path in [.chezmoiignore](../.chezmoiignore). Keep an old path there until [.chezmoiremove](../.chezmoiremove) has removed it, because chezmoi does not remove an ignored path.
 
