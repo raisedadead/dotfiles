@@ -105,7 +105,7 @@ test("a drifted install is reinstalled and its enabled flag is put back as it wa
 
   expect(r.code).toBe(0);
   expect(r.err).toBe("");
-  expect(section(r.out, "FORCE", "BURST")).toBe(
+  expect(section(r.out, "FORCE", "REPORT")).toBe(
     [
       "FORCE",
       ...["on", "off", "never"].flatMap((name) => [`  stale: ${name}@${MINE} (${STALE})`, `    reinstalled ${name}@${MINE}`]),
@@ -132,7 +132,7 @@ test("an empty enabledPlugins list in the snapshot counts as no flag, so the rei
 
   const r = run(fx, "all");
 
-  expect(section(r.out, "FORCE", "BURST")).toBe(
+  expect(section(r.out, "FORCE", "REPORT")).toBe(
     ["FORCE", `  stale: x@${MINE} (${STALE})`, `    reinstalled x@${MINE}`, "  forced 1 reinstall(s), 0 rolled back, 0 left uninstalled", ""].join("\n"),
   );
   expect(readFileSync(settingsPath(), "utf8")).toBe('{\n  "enabledPlugins": {}\n}\n');
@@ -156,7 +156,7 @@ esac`);
 
   expect(r.code).toBe(0);
   expect(r.err).toBe("");
-  expect(section(r.out, "FORCE", "BURST")).toBe(
+  expect(section(r.out, "FORCE", "REPORT")).toBe(
     [
       "FORCE",
       ...["x", "y"].flatMap((name) => [
@@ -183,7 +183,7 @@ test("a failed uninstall leaves the install untouched and tries no install", () 
 
   const r = run(fx, "all");
 
-  expect(section(r.out, "FORCE", "BURST")).toBe(
+  expect(section(r.out, "FORCE", "REPORT")).toBe(
     ["FORCE", `  stale: x@${MINE} (${STALE})`, `    WARN uninstall failed, install untouched: x@${MINE}`, "  forced 0 reinstall(s), 0 rolled back, 0 left uninstalled", ""].join("\n"),
   );
   expect(changing()).toEqual([`${fx.home}|plugin uninstall x@${MINE} --scope user --keep-data -y`]);
@@ -208,7 +208,7 @@ test("force refuses an install it cannot place, scope, or snapshot whole", () =>
 
   const r = run(fx, "all");
 
-  expect(section(r.out, "FORCE", "BURST")).toBe(
+  expect(section(r.out, "FORCE", "REPORT")).toBe(
     [
       "FORCE",
       `    REFUSING w@${MINE}: install path resolves outside ${fx.cache}`,
@@ -245,7 +245,7 @@ esac`);
   expect(backups).toHaveLength(2);
   const [bx, by] = backups;
   const yDir = y.installPath;
-  expect(section(r.out, "FORCE", "BURST")).toBe(
+  expect(section(r.out, "FORCE", "REPORT")).toBe(
     [
       "FORCE",
       `  stale: x@${MINE} (${STALE})`,

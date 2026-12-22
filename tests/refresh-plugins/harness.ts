@@ -1,14 +1,11 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { Subprocess } from "bun";
 
 export const SCRIPT = resolve(import.meta.dir, "../../dot_claude/skills/cmd-refresh-plugins/scripts/executable_refresh_plugins.ts");
 
 export type Fixture = { home: string; bin: string; claude: string; plugins: string; cache: string; tmp: string };
 export type Result = { code: number | null; out: string; err: string };
-
-const children: Subprocess[] = [];
 
 export const stub = ({ bin }: Fixture, name: string, body: string): void => {
   writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
@@ -29,19 +26,16 @@ export const fixture = (): Fixture => {
 };
 
 export const cleanup = ({ home }: Fixture): void => {
-  for (const child of children.splice(0)) child.kill();
   rmSync(home, { recursive: true, force: true });
 };
 
-export const runWith = ({ home, bin, tmp }: Fixture, env: Record<string, string>, ...args: string[]): Result => {
+export const run = ({ home, bin, tmp }: Fixture, ...args: string[]): Result => {
   const proc = Bun.spawnSync([SCRIPT, ...args], {
     cwd: home,
-    env: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: home, TMPDIR: tmp, ...env },
+    env: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: home, TMPDIR: tmp },
   });
   return { code: proc.exitCode, out: proc.stdout.toString(), err: proc.stderr.toString() };
 };
-
-export const run = (fx: Fixture, ...args: string[]): Result => runWith(fx, {}, ...args);
 
 export const MINE = "raisedadead-plugins";
 
@@ -59,8 +53,6 @@ export const green = (fx: Fixture, verdict = "true"): string => {
 };
 
 export const section = (out: string, from: string, to: string): string => out.slice(out.indexOf(`${from}\n`), out.indexOf(`${to}\n`));
-
-export const sized = (out: string): string => out.replace(/^ {2}cache size: +\d[\d.]*[BKMGT]$/m, "  cache size: SIZE");
 
 export const json = (path: string, data: unknown): void => {
   mkdirSync(resolve(path, ".."), { recursive: true });
@@ -81,29 +73,6 @@ export const marketplace = ({ plugins }: Fixture, market: string, entries: unkno
   json(join(root, ".claude-plugin", "marketplace.json"), { name: market, plugins: entries });
   return root;
 };
-
-export const live = (): number => {
-  const child = Bun.spawn(["sleep", "60"]);
-  children.push(child);
-  return child.pid;
-};
-
-export const dead = (): number => Bun.spawnSync(["true"]).pid;
-
-export const mark = (dir: string, ...pids: number[]): void => {
-  mkdirSync(join(dir, ".in_use"), { recursive: true });
-  for (const pid of pids) writeFileSync(join(dir, ".in_use", String(pid)), "");
-};
-
-export const started = (pid: number): string =>
-  Bun.spawnSync(["ps", "-o", "lstart=", "-p", String(pid)], { env: { PATH: process.env.PATH ?? "", TZ: "UTC" } })
-    .stdout.toString()
-    .trim()
-    .split(/\s+/)
-    .join(" ");
-
-export const session = ({ claude }: Fixture, pid: number, record: Record<string, unknown>): void =>
-  json(join(claude, "sessions", `${pid}.json`), { procStart: started(pid), ...record });
 
 export const calls = ({ home }: Fixture): string[] => {
   try {

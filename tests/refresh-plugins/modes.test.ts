@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CLAUDE_LOG, calls, cleanup, type Fixture, fixture, green, installs, MINE, marketplace, run, SCRIPT, section, sized, stub, version } from "./harness";
+import { CLAUDE_LOG, calls, cleanup, type Fixture, fixture, green, installs, MINE, marketplace, run, SCRIPT, section, stub, version } from "./harness";
 
 let fx: Fixture;
 
@@ -13,28 +13,21 @@ afterEach(() => {
   cleanup(fx);
 });
 
-const USAGE = `${basename(SCRIPT).replace(/^executable_/, "")} [all|mine|burst|report]
+const USAGE = `${basename(SCRIPT).replace(/^executable_/, "")} [all|mine|report]
 
-  all     (default) update every plugin, burst, then report
-  mine    update the raisedadead-plugins plugins only, burst every plugin,
-          then report
-  burst   burst every plugin, then report; no update and no reinstall
-  report  read-only: installed version, cached versions, which are reclaimable,
-          and whether the install still matches what the marketplace ships
+  all     (default) update every plugin, then report
+  mine    update the raisedadead-plugins plugins only, then report
+  report  read-only: installed version, and whether the install still matches
+          what the marketplace ships
 
 all and mine first fetch the raisedadead-plugins marketplace, then check that
 every CI run on the commit that clone now holds is completed with success. A
 gh error counts as not green. mine exits 1 before any plugin update unless it
 is green. all prints REFUSING, skips the raisedadead-plugins plugins, updates
-the rest, bursts, reports, then exits 1.
+the rest, reports, then exits 1.
 
 Update = marketplace update + plugin update, then a forced reinstall of any
-install that drifted from its marketplace source. Burst = delete reclaimable
-cached versions.
-
-Reclaimable means: not the current install, AND every live PID holding an
-.in_use marker on it also holds one on the current version. A PID on the old
-version but NOT on current is a session still running that build - keep it.
+install that drifted from its marketplace source.
 
 Drift means: the marketplace ships something the install does not have.
 \`claude plugin update\` cannot fix it when the plugin declares a \`version\` key,
@@ -47,17 +40,13 @@ const EMPTY_RUN = [
   "UPDATE",
   "FORCE",
   "  forced 0 reinstall(s), 0 rolled back, 0 left uninstalled",
-  "BURST",
-  "  removed 0 version dir(s), pruned 0 dead marker(s)",
   "REPORT",
-  "  reclaimable version dirs: 0",
-  "  cache size: SIZE",
   "",
 ].join("\n");
 
 const NOT_GREEN = (refused: string, sha: string) =>
   `REFUSING ${refused}: CI on ${sha} is not green yet; every run must succeed. See: gh run list --repo raisedadead/claude-code-plugins --commit ${sha}\n`;
-const WHOLE = "the whole mine run (no update, burst or report)";
+const WHOLE = "the whole mine run (no update or report)";
 const PART = `the ${MINE} update (${MINE} plugins skipped, others still updated)`;
 const SKIPPED = `The ${MINE} plugins were skipped because their CI is not green.\n`;
 
@@ -67,17 +56,17 @@ test.each(["-h", "--help", "help"])("%s prints the usage and exits 0", (flag) =>
   expect(calls(fx)).toEqual([]);
 });
 
-test("an unknown mode prints the usage and exits 2", () => {
-  expect(run(fx, "nope")).toEqual({ code: 2, out: USAGE, err: "" });
+test.each(["nope", "burst"])("the unknown mode %s prints the usage and exits 2", (mode) => {
+  expect(run(fx, mode)).toEqual({ code: 2, out: USAGE, err: "" });
   expect(calls(fx)).toEqual([]);
 });
 
-test.each([[[]], [[""]]])("no mode (%p) runs all: CI check, update, force, burst, report", (args) => {
+test.each([[[]], [[""]]])("no mode (%p) runs all: CI check, update, force, report", (args) => {
   green(fx);
   const r = run(fx, ...args);
   expect(r.code).toBe(0);
   expect(r.err).toBe("");
-  expect(sized(r.out)).toBe(EMPTY_RUN);
+  expect(r.out).toBe(EMPTY_RUN);
   expect(calls(fx)).toEqual([`${fx.home}|plugin marketplace update ${MINE}`]);
 });
 
@@ -91,7 +80,7 @@ test("all on red CI names the skip twice on stderr and exits 1 after the full ru
   const sha = green(fx, "false");
   const r = run(fx, "all");
   expect(r.code).toBe(1);
-  expect(sized(r.out)).toBe(EMPTY_RUN);
+  expect(r.out).toBe(EMPTY_RUN);
   expect(r.err).toBe(NOT_GREEN(PART, sha) + SKIPPED);
 });
 
@@ -122,7 +111,7 @@ test("a failed fetch of the raisedadead-plugins marketplace warns on stderr and 
   const r = run(fx, "all");
   expect(r.code).toBe(0);
   expect(r.err).toBe(`  WARN marketplace update failed: ${MINE}\n`);
-  expect(sized(r.out)).toBe(EMPTY_RUN);
+  expect(r.out).toBe(EMPTY_RUN);
 });
 
 test("mine with no raisedadead-plugins install warns that none comes from it", () => {
@@ -132,7 +121,7 @@ test("mine with no raisedadead-plugins install warns that none comes from it", (
   expect(section(r.out, "UPDATE", "FORCE")).toBe(`UPDATE\n  WARN no installed plugin comes from ${MINE}\n`);
 });
 
-test("mine updates only raisedadead-plugins plugins but bursts every plugin", () => {
+test("mine updates only raisedadead-plugins plugins and deletes no cached version", () => {
   green(fx);
   const mine = version(fx, MINE, "own", "1.0.0");
   const other = version(fx, "m", "other", "2.0.0");
@@ -147,10 +136,9 @@ test("mine updates only raisedadead-plugins plugins but bursts every plugin", ()
 
   expect(r.code).toBe(0);
   expect(r.err).toBe("");
-  expect(section(r.out, "UPDATE", "BURST")).toBe(
+  expect(section(r.out, "UPDATE", "REPORT")).toBe(
     ["UPDATE", `  marketplace: ${MINE}`, `  plugin: own@${MINE} (was 1.0.0)`, "FORCE", "  forced 0 reinstall(s), 0 rolled back, 0 left uninstalled", ""].join("\n"),
   );
-  expect(section(r.out, "BURST", "REPORT")).toBe("BURST\n    reclaimed other/1.0.0\n  removed 1 version dir(s), pruned 0 dead marker(s)\n");
-  expect(existsSync(join(fx.cache, "m", "other", "1.0.0"))).toBe(false);
+  expect(existsSync(join(fx.cache, "m", "other", "1.0.0"))).toBe(true);
   expect(calls(fx)).toEqual([`${fx.home}|plugin marketplace update ${MINE}`, `${fx.home}|plugin update own@${MINE} --scope user`]);
 });
