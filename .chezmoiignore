@@ -41,7 +41,8 @@ install.sh
 .claude/fixtures
 docs
 tests
-{{- if or (ne .chezmoi.os "darwin") (not (stat (joinPath .chezmoi.sourceDir "dot_omp/private_agent/.config.managed.yml"))) }}
+{{- $policy := stat (joinPath .chezmoi.sourceDir "dot_claude/shared/GIT.md") }}
+{{- if or (ne .chezmoi.os "darwin") (not (and $policy (stat (joinPath .chezmoi.sourceDir "dot_omp/private_agent/.config.managed.yml")))) }}
 .omp
 {{- else }}
 .omp/*
@@ -73,7 +74,7 @@ tests
 !.omp/agent/extensions/supervisor.ts
 !.omp/agent/extensions/todo-reminder.ts
 {{- end }}
-{{- if not (and (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath .chezmoi.sourceDir "dot_claude/shared/CORE.md"))) }}
+{{- if not (and $policy (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath .chezmoi.sourceDir "dot_claude/shared/CORE.md"))) }}
 .pi
 {{- end }}
 {{- if ne .chezmoi.os "darwin" }}
@@ -100,6 +101,7 @@ Library
 {{- end }}
 {{- if not (stat (joinPath .chezmoi.sourceDir "dot_claude/CLAUDE.md")) }}
 .agents/CORE.md
+.agents/GIT.md
 .agents/JOB.md
 .agents/WORKSPACE.md
 .agents/skills/rex

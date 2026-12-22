@@ -56,12 +56,13 @@ An agent edits the source, not the installed copy. For the steps, see the manual
 
 The three rigs compare as follows. Each path is in the source directory of its agent.
 
-| Part          | Claude Code                                      | Oh My Pi                                                 | Pi                          |
-| ------------- | ------------------------------------------------ | -------------------------------------------------------- | --------------------------- |
-| Kernel        | `CLAUDE.md`                                      | `private_agent/private_AGENTS.md` and `private_RULES.md` | `agent/AGENTS.md.tmpl`      |
-| Guard         | `mods/rig/`                                      | `private_agent/private_extensions/private_supervisor.ts` | `agent/extensions/gate.ts`  |
-| Lands through | `mcp__rig__land`                                 | The Git steps in `private_RULES.md`                      | The Git steps in the kernel |
-| Workers       | `general-purpose` builds, Whetstone agents check | `sol`, `verify`, `luna`, `terra`                         | None                        |
+| Part          | Claude Code                                      | Oh My Pi                                                      | Pi                          |
+| ------------- | ------------------------------------------------ | ------------------------------------------------------------- | --------------------------- |
+| Kernel        | `CLAUDE.md`                                      | `private_agent/private_AGENTS.md` and `private_RULES.md.tmpl` | `agent/AGENTS.md.tmpl`      |
+| Guard         | `mods/rig/`                                      | `private_agent/private_extensions/private_supervisor.ts`      | `agent/extensions/gate.ts`  |
+| Git policy    | Import of `~/.agents/GIT.md`                     | Copy in `private_RULES.md.tmpl`                               | Copy in the kernel          |
+| Lands through | `mcp__rig__land`                                 | The Git steps in `private_RULES.md.tmpl`                      | The Git steps in the kernel |
+| Workers       | `general-purpose` builds, Whetstone agents check | `sol`, `verify`, `luna`, `terra`                              | None                        |
 
 - The [global Git ignore list](../dot_config/exact_git/ignore) skips each file named `AGENTS.md` or `CLAUDE.md`. Git does not commit such a file in a private directory unless its `.gitignore` allows it. A name such as `AGENTS.md.tmpl` is not on the list.
 - A commit inside a submodule runs `.githooks/post-commit`. The hook commits the gitlink in `~/.dotfiles` as `chore(<dir>): bump to <sha>`. If the last parent commit is an unpushed bump of the same directory, the hook amends it.
@@ -184,13 +185,14 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 
 ### Shared agent pages
 
-`dot_agents/` links three pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
+`dot_agents/` links four pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
 
 - `CORE.md`: the tenets, then how to work with the operator. Claude Code and the main agent of Oh My Pi read all of it. Pi gets only the first section, "Tenets". The workers of Oh My Pi do not read it.
+- `GIT.md`: the Git policy for commits, checks, review, landing and approval. Claude Code imports it. chezmoi copies it into the page of Pi and into `RULES.md` of Oh My Pi, which its workers also read.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
-A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides.
+A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides. After a change to `GIT.md`, also apply `~/.omp/agent/RULES.md` and `~/.pi/agent/AGENTS.md`.
 
 Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
@@ -243,7 +245,7 @@ Check: [G2](MAINTENANCE.md#g2-job-scripts).
 
 [dot_omp/RIG.md](../dot_omp/RIG.md) (private) describes the prompts, the guard, the workers and the Rex integration. [README.md](README.md#oh-my-pi) holds the daily steps.
 
-- Oh My Pi has its own steps to commit and land. "Git and GitHub" in `dot_omp/private_agent/private_RULES.md` holds them.
+- "Git steps in omp" in `dot_omp/private_agent/private_RULES.md.tmpl` says how Oh My Pi does the steps of the [Git policy](#shared-agent-pages). If `dot_claude/shared/GIT.md` is absent, chezmoi ignores all of `.omp`.
 - Homebrew owns the `omp` binary.
 - `dot_omp/private_agent/.config.managed.yml` owns the managed settings. `modify_private_config.yml` merges them into `~/.omp/agent/config.yml` on macOS and keeps the other settings.
 - Model routing, credentials, consent state, sessions and installed plugins stay local. Neither `.omp` nor `agent` is an exact directory.
@@ -251,9 +253,9 @@ Check: [G2](MAINTENANCE.md#g2-job-scripts).
 
 ## Pi
 
-[dot_pi/RIG.md](../dot_pi/RIG.md) (private) lists the managed files and describes the gate. Pi has its own steps to commit and land. "Git" in `dot_pi/agent/AGENTS.md.tmpl` holds them.
+[dot_pi/RIG.md](../dot_pi/RIG.md) (private) lists the managed files and describes the gate. "Git steps in Pi" in `dot_pi/agent/AGENTS.md.tmpl` says how Pi does the steps of the [Git policy](#shared-agent-pages).
 
-If `dot_claude/shared/CORE.md` is absent, chezmoi ignores all of `.pi`, also the gate `gate.ts`. To deploy a new file, allow its path in [.chezmoiignore](../.chezmoiignore). Keep an old path there until [.chezmoiremove](../.chezmoiremove) has removed it, because chezmoi does not remove an ignored path.
+If `CORE.md` or `GIT.md` is absent from `dot_claude/shared/`, chezmoi ignores all of `.pi`, also the gate `gate.ts`. To deploy a new file, allow its path in [.chezmoiignore](../.chezmoiignore). Keep an old path there until [.chezmoiremove](../.chezmoiremove) has removed it, because chezmoi does not remove an ignored path.
 
 ## ego lite
 
