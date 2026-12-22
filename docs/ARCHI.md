@@ -208,7 +208,7 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 
 `~/.claude/hooks/rtk-rewrite` is the only RTK command writer. In the permission mode `auto` it writes nothing, because auto mode can deny a call that a hook rewrote. `git`, `rg` and `grep` are excluded from the rewrite. For `git`, the reason is that the worktree check refuses a rewritten command (rtk-ai/rtk#3864).
 
-### Plugins, MCP and memory
+### Plugins and MCP
 
 - First-party plugin source is `~/DEV/rd/claude-code-plugins`. Resolve a deployed file from `installPath` in `~/.claude/plugins/installed_plugins.json`.
 - A plugin hook runs outside the rig mod. Read the manifest and the hook registrations before you enable a plugin. To stop its hooks, disable the plugin in `enabledPlugins`.
