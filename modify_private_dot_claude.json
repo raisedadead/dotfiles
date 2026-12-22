@@ -19,18 +19,30 @@ command -v jq >/dev/null 2>&1 || passthrough
 
 servers=$(jq -ce '.mcpServers' "$settings" 2>/dev/null) || passthrough
 
-if [[ ! $input =~ [^[:space:]] ]]; then
-	seeded=$(jq -n --argjson s "$servers" '{mcpServers: $s}')
-	printf '%s' "$seeded"
-	exit 0
-fi
+merge() {
+	if [[ ! $input =~ [^[:space:]] ]]; then
+		output=$(jq -n --argjson s "$servers" '{mcpServers: $s}')
+	elif printf '%s' "$input" | jq -e -s --argjson s "$servers" 'length == 1 and .[0].mcpServers == $s' >/dev/null 2>&1; then
+		output=$input
+	else
+		output=$(printf '%s' "$input" | jq --argjson s "$servers" '.mcpServers = $s' 2>/dev/null) || output=$input
+	fi
+}
 
-if printf '%s' "$input" | jq -e -s --argjson s "$servers" 'length == 1 and .[0].mcpServers == $s' >/dev/null 2>&1; then
-	passthrough
-fi
+live="${CHEZMOI_DEST_DIR:-$HOME}/.claude.json"
 
-if merged=$(printf '%s' "$input" | jq --argjson s "$servers" '.mcpServers = $s' 2>/dev/null); then
-	printf '%s' "$merged"
-else
-	passthrough
-fi
+rewritten() {
+	local newer
+	newer=$(cat "$live" 2>/dev/null && printf .) || return 1
+	newer=${newer%.}
+	[[ $newer != "$input" ]] || return 1
+	printf '%s' "$newer" | jq -e -s 'length == 1 and (.[0] | type) == "object"' >/dev/null 2>&1 || return 1
+	input=$newer
+}
+
+merge
+for _ in 1 2 3; do
+	rewritten || break
+	merge
+done
+printf '%s' "$output"

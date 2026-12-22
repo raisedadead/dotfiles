@@ -66,6 +66,25 @@ test("a file that is not JSON comes back unchanged", () => {
   expect(modify(input)).toBe(input);
 });
 
+const live = (text: string): void => writeFileSync(join(src, ".claude.json"), text);
+
+test("a file rewritten during the merge comes back as its newest bytes", () => {
+  const newer = `${JSON.stringify({ mcpServers: SERVERS, n: 2 })}\n`;
+  live(newer);
+  expect(modify(JSON.stringify({ mcpServers: SERVERS, n: 1 }))).toBe(newer);
+});
+
+test("a file rewritten during the merge with other servers gets the managed ones", () => {
+  live(JSON.stringify({ mcpServers: { old: {} }, n: 2 }));
+  expect(JSON.parse(modify(JSON.stringify({ mcpServers: SERVERS, n: 1 })))).toEqual({ mcpServers: SERVERS, n: 2 });
+});
+
+test.each(["", '{"n": 2, "mcpSer'])("a half-written file %p does not replace the bytes already read", text => {
+  const input = JSON.stringify({ mcpServers: SERVERS, n: 1 });
+  live(text);
+  expect(modify(input)).toBe(input);
+});
+
 test("a blank file is seeded with the managed servers", () => {
   expect(JSON.parse(modify(""))).toEqual({ mcpServers: SERVERS });
 });
