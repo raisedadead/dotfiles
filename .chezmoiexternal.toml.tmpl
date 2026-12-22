@@ -10,6 +10,20 @@
     [".config/tmux/plugins/tpm".clone]
         args = ["--branch", "v3.1.0", "--depth", "1"]
 
+{{ $rextree := dict
+     "darwin_amd64" "f333bb6d6ccfd9241233792cd0dc6df45597f34a1a9da3cfe2d48a4373820b65"
+     "darwin_arm64" "fae7b3441398606841ec4e0569afc9df54c77f94a37c0d253901c82c0786b486" -}}
+{{ $platform := printf "%s_%s" .chezmoi.os .chezmoi.arch -}}
+{{ if hasKey $rextree $platform -}}
+[".local/bin/rextree"]
+    type = "archive-file"
+    url = "https://github.com/travelingflwr/rex-tree/releases/download/v0.6.4/rextree_{{ $platform }}.tar.gz"
+    path = "rextree"
+    executable = true
+    refreshPeriod = "0"
+    [".local/bin/rextree".checksum]
+        sha256 = "{{ index $rextree $platform }}"
+{{ end }}
 {{ if eq .chezmoi.os "darwin" -}}
 ["Library/Fonts/sketchybar-app-font.ttf"]
     type = "file"
