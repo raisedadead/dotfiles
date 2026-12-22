@@ -29,6 +29,7 @@
 .claude/agents/plan-checker.md
 .claude/agents/reviewer.md
 .claude/agents/security-reviewer.md
+.claude/shared/HABITS.md
 .claude/statusline
 .config/rex/handoff.lua
 .config/rex/bin/rex-handoff
