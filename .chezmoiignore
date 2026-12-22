@@ -62,6 +62,7 @@ tests
 !.omp/agent/extensions
 .omp/agent/extensions/*
 !.omp/agent/extensions/atuin.ts
+!.omp/agent/extensions/git-guard.ts
 !.omp/agent/extensions/rex
 .omp/agent/extensions/rex/*
 !.omp/agent/extensions/rex/index.ts

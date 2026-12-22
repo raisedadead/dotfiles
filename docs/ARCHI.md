@@ -56,13 +56,13 @@ An agent edits the source, not the installed copy. For the steps, see the manual
 
 The three rigs compare as follows. Each path is in the source directory of its agent.
 
-| Part          | Claude Code                                      | Oh My Pi                                                      | Pi                          |
-| ------------- | ------------------------------------------------ | ------------------------------------------------------------- | --------------------------- |
-| Kernel        | `CLAUDE.md`                                      | `private_agent/private_AGENTS.md` and `private_RULES.md.tmpl` | `agent/AGENTS.md.tmpl`      |
-| Guard         | `mods/rig/`                                      | `private_agent/private_extensions/private_supervisor.ts`      | `agent/extensions/gate.ts`  |
-| Git policy    | Import of `~/.agents/GIT.md`                     | Copy in `private_RULES.md.tmpl`                               | Copy in the kernel          |
-| Lands through | `mcp__rig__land`                                 | The Git steps in `private_RULES.md.tmpl`                      | The Git steps in the kernel |
-| Workers       | `general-purpose` builds, Whetstone agents check | `sol`, `verify`, `luna`, `terra`                              | None                        |
+| Part          | Claude Code                                      | Oh My Pi                                                             | Pi                          |
+| ------------- | ------------------------------------------------ | -------------------------------------------------------------------- | --------------------------- |
+| Kernel        | `CLAUDE.md`                                      | `private_agent/private_AGENTS.md` and `private_RULES.md.tmpl`        | `agent/AGENTS.md.tmpl`      |
+| Guard         | `mods/rig/`                                      | `private_agent/private_extensions/private_{supervisor,git-guard}.ts` | `agent/extensions/gate.ts`  |
+| Git policy    | Import of `~/.agents/GIT.md`                     | Copy in `private_RULES.md.tmpl`                                      | Copy in the kernel          |
+| Lands through | `mcp__rig__land`                                 | The Git steps in `private_RULES.md.tmpl`                             | The Git steps in the kernel |
+| Workers       | `general-purpose` builds, Whetstone agents check | `sol`, `verify`, `luna`, `terra`                                     | None                        |
 
 - The [global Git ignore list](../dot_config/exact_git/ignore) skips each file named `AGENTS.md` or `CLAUDE.md`. Git does not commit such a file in a private directory unless its `.gitignore` allows it. A name such as `AGENTS.md.tmpl` is not on the list.
 - A commit inside a submodule runs `.githooks/post-commit`. The hook commits the gitlink in `~/.dotfiles` as `chore(<dir>): bump to <sha>`. If the last parent commit is an unpushed bump of the same directory, the hook amends it.
