@@ -148,6 +148,14 @@ test("it never applies", () => {
   expect(calls()).not.toMatch(/^(apply|update|add|re-add)/m);
 });
 
+test("--help prints usage, exits 0 and calls no chezmoi", () => {
+  for (const flag of ["--help", "-h"]) {
+    const { code, out } = run([flag]);
+    expect([flag, code, out.startsWith("usage: chezmoi-preview")]).toEqual([flag, 0, true]);
+  }
+  expect(calls()).toBe("");
+});
+
 test("no target prints usage and exits 2", () => {
   const { code, out } = run([]);
   expect(code).toBe(2);

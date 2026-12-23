@@ -4,9 +4,11 @@ This page lists the checks to run after a change to a rig or the shared configur
 
 Diagnose only: do not apply, repair, update or commit during a check, unless the check says so. Report each failure in one line. Use a disposable fixture for a check that writes files or sends keys.
 
+Run a command that has a relative path from the root of the checkout that holds the change.
+
 ## Choose checks for your change
 
-`maint-check [<base>]` reads this table: it matches each path changed since `<base>` against the `Paths` globs, runs the checks that a script can judge, and prints the others as `BY HAND`.
+`maint-check [<base>]` reads this table: it matches each path changed since `<base>` against the `Paths` globs, runs the checks in its `RUN_IT` list, and prints the others as `BY HAND`. Each check that it runs gets `PASS`, `FAIL` or `READ`. `READ` is not a pass: compare the printed output with the expected text.
 
 | Change                                                                                                           | Paths                                                                                                                                                                                                                                                                                | Checks                                                                   |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -107,7 +109,7 @@ After an Oh My Pi upgrade, run the routing and guard checks. After a change to t
 
 - **Routing:** Check which worker definition wins in the project and profile. Compare the role, the model and the thinking level with the run record, not with the label.
 - **Atuin:** Check that the MCP definition that wins is the trusted local Atuin. A familiar tool name does not prove it. If you are not sure, do not query private history.
-- **Guard:** Check that interactive main gets the supervisor prompt. Try one prohibited write to a fixture. Expect a denial and the same bytes. A Sol worker can make the change. A `verify` worker can read it but cannot write or run a command. Headless main gets no guard.
+- **Guard:** Check that interactive main gets the supervisor prompt. Try one prohibited write to a fixture. Expect a denial and the same bytes. A Sol worker can make the change. A `verify` worker can read it but cannot write or run a command. Headless main gets no supervisor guard, but the Git guard (`git-guard.ts`) still applies to it.
 - **Delivery policy:** Check that the shared rules, with the Git policy in them, reach main and Sol, and that only main gets the supervisor prompt. Then review sample decisions with no Git or GitHub write: a personal repository with CI, a fork, an unknown owner, a change after the review and a dirty default checkout.
 - **Sprint:** Give two independent ready items and a third that waits for a gate. The two run at the same time under different owners, and the third does not start early. The todo list is replaced only when the register holds each unfinished item.
 - **Pause and resume:** Block the goal on one approval. The goal pauses, does not continue on its own and makes one request to the operator. After a resume of the same session, check its identity and guard before a dispatch. An action with an unknown effect gets no retry.
@@ -251,7 +253,7 @@ Expected: The correct consumer gets each key. Shell Ctrl+Shift+W deletes to line
 After a change to the switcher, run:
 
 ```sh
-cd ~/.dotfiles && bun test ./tests/switcher
+bun test ./tests/switcher
 ```
 
 Expected: All tests pass.
@@ -289,6 +291,8 @@ tests/rex/gate.sh
 shellcheck dot_config/rex/bin/executable_rex-{ask,open,popup} tests/rex/*.sh tests/rex/cases/*.sh
 ```
 
+In a worktree, give `rex config check` the absolute path of the `init.lua` of that worktree. The rig refuses a relative path or a variable there.
+
 In a worktree with no `dot_claude` submodule, run `sandbox.sh` with `SANDBOX_DOT_CLAUDE=~/.dotfiles/dot_claude`.
 
 Expected: No diagnostics. Both test scripts end with `all passed`. shellcheck exits 0.
@@ -298,7 +302,7 @@ Expected: No diagnostics. Both test scripts end with `all passed`. shellcheck ex
 ### G1: Rig metrics
 
 ```sh
-cd ~/.dotfiles && bun test ./tests/rig-metrics && rig-metrics 7 >/dev/null
+bun test ./tests/rig-metrics && rig-metrics 7 >/dev/null
 ```
 
 Expected: Exit 0.
@@ -306,7 +310,7 @@ Expected: Exit 0.
 ### G2: Job scripts
 
 ```sh
-cd ~/.dotfiles && bun test ./tests/ci-wait ./tests/rig-worktree ./tests/rig-verify ./tests/testbox ./tests/maint-check ./tests/chezmoi-preview ./tests/scratch-path
+bun test ./tests/ci-wait ./tests/rig-worktree ./tests/rig-verify ./tests/testbox ./tests/maint-check ./tests/chezmoi-preview ./tests/scratch-path
 ```
 
 Expected: Exit 0.
@@ -319,7 +323,7 @@ Expected: Exit 0.
 ~/.bin/chezmoi-claude-doctor
 ```
 
-After a change to the doctor, run `cd ~/.dotfiles && bun test ./tests/doctor`. For a `WARN: agent addition:` line, remove the item or add its `<kind> <name>` line to [agent-additions.txt](agent-additions.txt). A `regenerated` line names its own next steps. For a `session-start hook differs` line, update our hook in `dot_claude/.settings.managed.json`, and keep its gate and `--feature-session-naming=false`.
+After a change to the doctor, run `bun test ./tests/doctor`. For a `WARN: agent addition:` line, remove the item or add its `<kind> <name>` line to [agent-additions.txt](agent-additions.txt). This check can write one source file: when the Rex stub is out of date, the doctor replaces `dot_claude/skills/rex/SKILL.md` and prints a `regenerated` line with the next steps. Report that line. Commit the file only when the operator asks. For a `session-start hook differs` line, update our hook in `dot_claude/.settings.managed.json`, and keep its gate and `--feature-session-naming=false`.
 
 Expected: Exit 0. No `WARN:`, `ORPHAN:` or `LINT:` line.
 
@@ -375,7 +379,7 @@ Expected: `LAUNCHER: OK 3 rows`. A `FAIL` line names the row: `auto` mode must w
 ### M12
 
 ```sh
-bash "$(jq -r '.plugins["whetstone@raisedadead-plugins"][0].installPath' ~/.claude/plugins/installed_plugins.json)/bin/claim-check" AGENTS.md docs/README.md docs/ARCHI.md docs/MAINTENANCE.md
+bash "$(jq -r '.plugins["whetstone@raisedadead-plugins"][0].installPath' ~/.claude/plugins/installed_plugins.json)/bin/claim-check" AGENTS.md docs/README.md docs/ARCHI.md docs/MAINTENANCE.md docs/SKILLS.md
 ```
 
 Expected: Exit 0 and `CLAIMS: CLEAN`.

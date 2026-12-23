@@ -12,9 +12,7 @@ Every row is generated at run time from the tool's own reporting:
 Rex lists its own keys with its Find a Key picker (Alt+?).
 
 Nothing here is a hand-maintained copy of a binding, so nothing here can go
-stale. This replaced dot_config/keyb/keyb.yml, which was exactly such a copy
-and drifted repeatedly (C-t was documented as transpose-chars long after fzf
-had taken it).
+stale.
 
 Descriptions come from each tool's own description field where one exists —
 tmux `-N` notes and neovim `desc` — so a label always lives beside the binding
@@ -293,9 +291,9 @@ def main() -> int:
     if hidden:
         footer = f"  {hidden} mouse bindings hidden [--all] ◆ Quit <Esc>"
 
-    # --height and --no-keep-right are stated, never inherited. `keys` runs
-    # inside `display-popup` (keybinds.conf M-?), and a tmux popup inherits
-    # FZF_DEFAULT_OPTS from the server environment — --height=60% draws the
+    # --height and --no-keep-right are stated, never inherited. The shell
+    # exports FZF_DEFAULT_OPTS (exact_zsh/fzf.zsh), and a tmux popup inherits
+    # it from the server environment — --height=60% draws the
     # list in the top 60% of the popup with dead rows below (probed: 18 of 30
     # rows used), and --keep-right truncates a row from the LEFT, cutting the
     # tool and key columns that every row is read by.

@@ -10,7 +10,7 @@ Follow the order. A design skill that you read after the code exists can only cr
 
 They are in `dot_claude/skills/`, and the description of each skill says what it does. Two need a note:
 
-- `rig-plan` writes a plan and gets it checked. For large work in a repo with `.scratchpad/dossier/`, `dossier:plan` drives the plan.
+- `rig-plan` writes a plan and gets it checked. When the work needs more than one session, `dossier:plan` drives the plan.
 - `rig-secrets` holds the steps for a 1Password item. Read it before the first `op` call.
 
 ## Vendor skills
@@ -22,7 +22,7 @@ They are in `dot_claude/skills/`, and the description of each skill says what it
 
 1. Write the test first, as the Claude Code kernel says. In a live dossier, `dossier:build` drives.
 1. On a JavaScript or TypeScript change, `whetstone:anti-slop` runs inside the job of the skill that drives.
-1. Run one `whetstone:reviewer` before the push. Run `/code-review` when the operator asks.
+1. Before landing, get the reviews that `~/.agents/JOB.md` names. Run `/code-review` when the operator asks.
 
 ## Change a design
 

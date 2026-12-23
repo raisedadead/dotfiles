@@ -1,19 +1,4 @@
 #!/usr/bin/env bash
-# chezmoi-claude-bootstrap — fresh-machine setup for the Claude Code rig.
-#
-# Idempotent. Run after `chezmoi init --apply` (clone + apply). Does what
-# chezmoi cannot: the MCP merge and the plugins.
-#
-# Steps (each idempotent — re-runs are safe):
-#   1. MCP reconcile — chezmoi apply ~/.claude.json
-#   2. plugins  — claude plugin install for each enabledPlugins entry
-#
-# Usage:
-#   chezmoi-claude-bootstrap.sh             # run all steps
-#   chezmoi-claude-bootstrap.sh --check     # report missing pieces, no install
-#   chezmoi-claude-bootstrap.sh --skip NAME # skip step (mcp|plugins|verify)
-#   chezmoi-claude-bootstrap.sh --only NAME # run only one step
-
 # step_* dispatch and helper functions are invoked indirectly — silence the
 # whole-file SC2329 false positive.
 # shellcheck shell=bash disable=SC2329
@@ -30,6 +15,26 @@ YLW=$'\e[0;33m'
 BLD=$'\e[1m'
 RST=$'\e[0m'
 
+usage() {
+	cat <<'HELP'
+chezmoi-claude-bootstrap — fresh-machine setup for the Claude Code rig.
+
+Run it after `chezmoi init --apply`. It does what chezmoi cannot: the MCP
+merge and the plugins. A second run is safe.
+
+Steps:
+  1. mcp      chezmoi apply ~/.claude.json
+  2. plugins  claude plugin install for each enabledPlugins entry
+  3. verify   the doctor; an issue there makes the bootstrap fail
+
+Usage:
+  chezmoi-claude-bootstrap.sh              run all steps
+  chezmoi-claude-bootstrap.sh --check      report missing pieces, no install
+  chezmoi-claude-bootstrap.sh --skip NAME  skip a step (mcp|plugins|verify)
+  chezmoi-claude-bootstrap.sh --only NAME  run only one step
+HELP
+}
+
 CHECK_ONLY=0
 SKIP=""
 ONLY=""
@@ -45,7 +50,7 @@ while [[ $# -gt 0 ]]; do
 		ONLY="$1"
 		;;
 	--help | -h)
-		sed -n '2,15p' "$0"
+		usage
 		exit 0
 		;;
 	*)
@@ -142,7 +147,7 @@ step_verify() {
 		err "doctor reported drift — review above"
 		return 1
 	}
-	ok "doctor 5/5 clean"
+	ok "doctor: no issues; read any WARN lines above"
 }
 
 main() {

@@ -22,7 +22,7 @@ The **source** is the configuration in `~/.dotfiles`. A **target** is the instal
 
 ### Linux sandbox
 
-To use this repository in a Codespace, select it as the dotfiles repository. On Linux, `install.sh` applies only the shell, git, editor and tmux configuration. It installs no tools and clones no private submodule. Run the [sandbox check](MAINTENANCE.md#x1-linux-sandbox).
+To use this repository in a Codespace, select it as the dotfiles repository. On Linux, `install.sh` installs chezmoi when it is missing, then applies the configuration that [.chezmoiignore](../.chezmoiignore) allows there, mainly for the shell, git, the editor and tmux. It installs no other program and clones no private submodule. Run the [sandbox check](MAINTENANCE.md#x1-linux-sandbox).
 
 ### Rex
 

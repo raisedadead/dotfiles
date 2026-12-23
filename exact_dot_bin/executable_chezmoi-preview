@@ -10,7 +10,8 @@ const finish = (code: number, lines: string[]): never => {
 };
 
 const targets = process.argv.slice(2);
-if (!targets.length) finish(2, ["usage: chezmoi-preview <target>...", "Prints the source path, status and diff of each chezmoi target. It never applies."]);
+const help = targets.includes("--help") || targets.includes("-h");
+if (help || !targets.length) finish(help ? 0 : 2, ["usage: chezmoi-preview <target>...", "Prints the source path, status and diff of each chezmoi target. It never applies."]);
 
 const chezmoi = (...args: string[]) => {
   const proc = Bun.spawnSync(["chezmoi", ...args], { stdout: "pipe", stderr: "pipe" });

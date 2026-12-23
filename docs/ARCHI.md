@@ -13,7 +13,7 @@ The source is `~/.dotfiles`. Nothing captures a target on its own.
 
 1. **Change the source.** This is the default. It is the only way for a template, a modify script, an external or a symlink entry.
    1. Edit the file under `~/.dotfiles` and run its checks.
-   1. Commit in the repository that owns it. A submodule hook commits the gitlink bump in `~/.dotfiles`.
+   1. Commit in the repository that owns it. For a commit in the main checkout of a submodule, a hook commits the gitlink bump in `~/.dotfiles`. After you land from a worktree, commit the bump yourself.
    1. Apply that one target. In a Claude Code session, use `mcp__rig__dotfile_apply <target>`. In a terminal, use `chezmoi apply <target>`.
 1. **Capture a target changed in place** (by you, an installer or an app).
    1. Read `chezmoi status` and the target diff. An agent shows the diff and asks before it edits a target.
@@ -23,13 +23,13 @@ The source is `~/.dotfiles`. Nothing captures a target on its own.
 
 A bare `chezmoi re-add` captures every modified target, including an installer or runtime write. If `chezmoi status` lists a change you did not make, capture one target at a time. Revert the rest with `chezmoi apply <target>`. Do not delete the chezmoi state to resolve drift.
 
-| Kind                                                                                 | Source                                                              | Change it                                           |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------- |
-| File, plain or encrypted                                                             | `dot_`, `private_`, `encrypted_` entries                            | Edit the target and `re-add`                        |
-| Template                                                                             | `*.tmpl`                                                            | Edit the source. `re-add` skips it                  |
-| Modify script                                                                        | `modify_private_dot_claude.json`, `dot_claude/modify_settings.json` | Edit the source. It merges into the existing target |
-| External                                                                             | [.chezmoiexternal.toml.tmpl](../.chezmoiexternal.toml.tmpl)         | Change the pinned revision or checksum              |
-| `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `tests/`, `install.sh`, `.githooks/` | Repository files                                                    | Edit the source. Not deployed                       |
+| Kind                                                                                 | Source                                                                                                                                                                  | Change it                                           |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| File, plain or encrypted                                                             | `dot_`, `private_`, `encrypted_` entries                                                                                                                                | Edit the target and `re-add`                        |
+| Template                                                                             | `*.tmpl`                                                                                                                                                                | Edit the source. `re-add` skips it                  |
+| Modify script                                                                        | `modify_*`: `modify_private_dot_claude.json`, `dot_claude/modify_settings.json`, `dot_omp/private_agent/modify_private_config.yml`, `dot_pi/agent/modify_settings.json` | Edit the source. It merges into the existing target |
+| External                                                                             | [.chezmoiexternal.toml.tmpl](../.chezmoiexternal.toml.tmpl)                                                                                                             | Change the pinned revision or checksum              |
+| `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `tests/`, `install.sh`, `.githooks/` | Repository files                                                                                                                                                        | Edit the source. Not deployed                       |
 
 `exact_dot_bin`, `dot_config/exact_zsh` and `dot_config/exact_git` own their target directories:
 
@@ -44,7 +44,7 @@ Test a shell startup change with an isolated destination and state file first. A
 
 ### Private submodules
 
-`dot_claude/`, `dot_omp/` and `dot_pi/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. An agent changes only its own directory. `dot_claude/` needs an explicit request from the operator, also for Claude Code. So does the directory of another agent.
+`dot_claude/`, `dot_omp/` and `dot_pi/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. An agent changes only its own directory. `dot_claude/` needs an explicit request from the operator, also for Claude Code. So does the directory of another agent. A request for a rule of how to work is such a request for the three directories, for that rule only.
 
 | Agent       | Source        | Manual              | Installs to |
 | ----------- | ------------- | ------------------- | ----------- |
@@ -62,10 +62,10 @@ The three rigs compare as follows. Each path is in the source directory of its a
 | Guard         | `mods/rig/`                                      | `private_agent/private_extensions/private_{supervisor,git-guard}.ts` | `agent/extensions/gate.ts`  |
 | Git policy    | Import of `~/.agents/GIT.md`                     | Copy in `private_RULES.md.tmpl`                                      | Copy in the kernel          |
 | Lands through | `mcp__rig__land`                                 | The Git steps in `private_RULES.md.tmpl`                             | The Git steps in the kernel |
-| Workers       | `general-purpose` builds, Whetstone agents check | `sol`, `verify`, `luna`, `terra`                                     | None                        |
+| Workers       | `general-purpose` builds, Whetstone agents check | `scout`, `sol`, `verify`, `luna`, `terra`                            | None                        |
 
 - The [global Git ignore list](../dot_config/exact_git/ignore) skips each file named `AGENTS.md` or `CLAUDE.md`. Git does not commit such a file in a private directory unless its `.gitignore` allows it. A name such as `AGENTS.md.tmpl` is not on the list.
-- A commit inside a submodule runs `.githooks/post-commit`. The hook commits the gitlink in `~/.dotfiles` as `chore(<dir>): bump to <sha>`. If the last parent commit is an unpushed bump of the same directory, the hook amends it.
+- A commit in the main checkout of a submodule runs `.githooks/post-commit`. The hook commits the gitlink in `~/.dotfiles` as `chore(<dir>): bump to <sha>`. A commit in a linked worktree and a fast-forward make no bump. If the last parent commit is an unpushed bump of the same directory, the hook amends it.
 - The hook makes no commit when the parent is in the middle of a merge, a rebase, a cherry-pick or a revert.
 - `.githooks/pre-commit` runs `gitleaks` and stops the commit on a finding.
 - The parent `.githooks/pre-push` stops a push when a gitlink commit is on no remote, or when it cannot check it.
@@ -110,7 +110,7 @@ Keep the Ghostty shell-integration feature `path` enabled. Mouse drag selects in
 
 - A tmux test server needs a unique `-L` or `-S` on every command, including subprocesses. See [MAINTENANCE.md](MAINTENANCE.md#terminal-stack).
 - A tmux reload does not clear a removed binding or option. Unbind or unset it, or restart the server.
-- Each script binding calls [run.sh](../dot_config/tmux/scripts/executable_run.sh). It logs to `$XDG_STATE_HOME/tmux/<name>.log` and always exits 0 with empty stdout. Without it, a `run-shell` that writes to stdout puts the pane in view mode.
+- Each `run-shell` binding of a script calls [run.sh](../dot_config/tmux/scripts/executable_run.sh). A `display-popup` that shows a prompt calls its script directly, because `run.sh` sends the output to a log. `run.sh` logs to `$XDG_STATE_HOME/tmux/<name>.log` and always exits 0 with empty stdout. Without it, a `run-shell` that writes to stdout puts the pane in view mode.
 - Add `-b` to `run-shell` only when the child opens a menu or a popup. Quote each format that becomes a shell word with `#{q:...}`.
 - Give each binding a `-N` note: [keys](../exact_dot_bin/executable_keys) shows it. Use IDs for menu targets.
 - State the fzf options at each popup call. An inherited `FZF_DEFAULT_OPTS` can change height or truncation.
@@ -139,7 +139,7 @@ Rex and Ghostty with tmux are both daily terminals. Each Rex path in a shared fi
 - **Popups:** [side.lua](../dot_config/rex/side.lua) holds the git popup, the reader popup and the scratch drawer. A tab has its own popups, and a session has one drawer. The key on a focused popup minimizes it, and a minimized popup keeps running.
 - **Run Beside:** in zsh, `beside <command>` runs a command in a split right of the pane. To use a pipe, give one quoted word: `beside 'make | tee log'`.
 - **File tree:** **Open File Tree** in the command palette shows [rextree](https://github.com/travelingflwr/rex-tree) beside the Claude Code of the pane ([rextree.lua](../dot_config/rex/rextree.lua)). The [external](../.chezmoiexternal.toml.tmpl) pins its version, so do not use `rextree update`. Do not open it on a repo that you do not trust: it prints file names with no filter for control characters.
-- **Pickers:** each `rex.exec` in [pickers.lua](../dot_config/rex/pickers.lua) adds `/opt/homebrew/bin` to `PATH`, because the Rex server has the launchd `PATH`.
+- **Pickers:** [pickers.lua](../dot_config/rex/pickers.lua) runs each command with `lib.run` from [lib.lua](../dot_config/rex/lib.lua). It sets a fixed `PATH` that starts with `/opt/homebrew/bin`, because the Rex server has the launchd `PATH`.
 - **Command reports:** zsh reports a command that runs `REX_STATUS_MIN` seconds or more (default 15). The skip lists are the `REX_STATUS_*` arrays in [rex.zsh](../dot_config/exact_zsh/rex.zsh).
 - **ssh tint:** the `ssh` function in `rex.zsh` tints the pane while ssh runs, red for a host in `REX_SSH_TINTS`. It uses OSC 11, because the Rex method `set_theme` applies only for the client that owns the pane. `command ssh` gets no tint.
 - **Agent Here** starts Claude Code in a new pane. After a Rex restart, Rex resumes the Claude Code session itself.
@@ -188,19 +188,19 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 
 `dot_agents/` links four pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
 
-- `CORE.md`: the tenets, then how to work with the operator. Claude Code and the main agent of Oh My Pi read all of it. Pi gets only the first section, "Tenets". The workers of Oh My Pi do not read it.
-- `GIT.md`: the Git policy for commits, checks, review, landing and approval. Claude Code imports it. chezmoi copies it into the page of Pi and into `RULES.md` of Oh My Pi, which its workers also read.
+- `CORE.md`: the tenets, then how to work with the operator. Claude Code and the main agent of Oh My Pi read all of it. Pi gets only the first section, "Tenets", and the last, "Words". The helpers of Oh My Pi do not load it; `WORKSPACE.md` sends them to "Words".
+- `GIT.md`: the Git policy for commits, checks, review, landing and approval. Claude Code imports it. chezmoi copies it into the page of Pi and into `RULES.md` of Oh My Pi, which its helpers also read.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
 A rule of how to work holds for the three agents. To add or change one:
 
-1. Write it once, in the shared page that all the agents that need it read. The list above says who reads each page: only `GIT.md`, `WORKSPACE.md` and the "Tenets" of `CORE.md` reach Pi, and only `GIT.md` is copied into the page of the Oh My Pi workers.
+1. Write it once, in the shared page that all the agents that need it read. The list above says who reads each page: only `GIT.md`, `WORKSPACE.md` and the "Tenets" and "Words" of `CORE.md` reach Pi, and only `GIT.md` is copied into the page of the Oh My Pi helpers.
 1. When no shared page reaches an agent, write the rule on the page of that agent too, in the same change.
 1. Search the three agent directories, `docs/` and the first-party plugins for text that says otherwise, and correct it.
 1. Apply each changed page, so that the next session of each agent reads it.
 
-A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides. After a change to `GIT.md`, also apply `~/.omp/agent/RULES.md` and `~/.pi/agent/AGENTS.md`. After a change to the "Tenets" of `CORE.md`, also apply `~/.pi/agent/AGENTS.md`.
+A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides, unless the operator asked for that rule (see [Private submodules](#private-submodules)). After a change to `GIT.md`, also apply `~/.omp/agent/RULES.md` and `~/.pi/agent/AGENTS.md`. After a change to the "Tenets" or "Words" of `CORE.md`, also apply `~/.pi/agent/AGENTS.md`.
 
 Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
@@ -223,7 +223,7 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 - First-party plugin source is `~/DEV/rd/claude-code-plugins`. Resolve a deployed file from `installPath` in `~/.claude/plugins/installed_plugins.json`.
 - A plugin hook runs outside the rig mod. Read the manifest and the hook registrations before you enable a plugin. To stop its hooks, disable the plugin in `enabledPlugins`.
 - The worktrunk plugin approves `EnterWorktree` outside the rig guard. This is an accepted gap.
-- `settings.json.mcpServers` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state.
+- `mcpServers` in `dot_claude/.settings.managed.json` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state.
 - To find MCP drift, run `chezmoi-claude-doctor` and read check 4. Do not use `chezmoi diff ~/.claude.json`. To test the connections, run `claude mcp list`.
 
 ### Rig metrics
@@ -258,7 +258,7 @@ Seven bun scripts in `~/.bin` do the mechanical steps of a job. Exit 0 is done. 
 - [testbox](../exact_dot_bin/executable_testbox) runs a command on a copy of the current folder, in an OrbStack container. The box of the rig is `dot_config/testbox/rig`. Locks and saved passes are in `~/.local/state/testbox`.
   - Known gap: a read-only helper can write a `box.json` in the scratch folder, and that file can open the network for the run or the setup. testbox prints `network on` or `setup: ...` but does not stop; files with a secret name stay out, so what could leave is private source.
   - Files with a secret name stay out of the container. testbox prints the first five names and the number of the rest. `.env.example`, `.env.sample`, `id_*.pub` and the public certificates `ca.pem`, `cacert.pem`, `cert.pem`, `chain.pem` and `fullchain.pem` go in. A `sample.env` goes in only when Git tracks it.
-- [maint-check](../exact_dot_bin/executable_maint-check) `[<base>]` selects checks for the paths changed since `<base>` (default `main`), submodules included. It runs the checks in its `RUN_IT` list and prints the others as `BY HAND`.
+- [maint-check](../exact_dot_bin/executable_maint-check) `[<base>]` selects checks for the paths changed since `<base>` (default `main`), submodules included. It runs the checks in its `RUN_IT` list and prints the others as `BY HAND`. A `READ` result needs your judgement, and the exit code does not count it.
 - [chezmoi-preview](../exact_dot_bin/executable_chezmoi-preview) `<target>...` prints the source path, status and diff of each target, and never applies. It does not show the diff of a private, encrypted or secret path.
 - [scratch-path](../exact_dot_bin/executable_scratch-path) prints the [workspace](#workspace) of the current folder. It follows `scratchPlace` in `dot_claude/mods/rig/src/scratch.ts`: change the two together.
 
@@ -305,4 +305,4 @@ The app writes these items when it starts, and it has no setting to stop this ([
 | `dotfiles-privatize.sh <dir>` | Moves a source directory to a [private submodule](#private-submodules)         |
 | `pkill`, `pgrep`              | Refuse an option that follows the pattern                                      |
 
-The doctor runs at each new Claude Code session start, and the statusline shows the warning count. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills` or `~/.agents/skills/rex` to a missing file. It detects an item after the write and does not block it.
+The doctor runs at each new Claude Code session start, and the statusline shows the warning count. Outside this repository, it checks only the agent additions. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills` or `~/.agents/skills/rex` to a missing file. It detects an item after the write and does not block it.

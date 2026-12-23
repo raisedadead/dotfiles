@@ -61,6 +61,15 @@ test("no changed paths prints so and exits 0", () => {
   expect(out.trim()).toBe("no changed paths");
 });
 
+test("--help prints the usage, and an unknown option exits 2", () => {
+  for (const flag of ["--help", "-h"]) {
+    const help = run([flag]);
+    expect([flag, help.code, help.out.startsWith("usage: maint-check")]).toEqual([flag, 0, true]);
+  }
+  const bad = run(["--bogus"]);
+  expect([bad.code, bad.out.includes("unknown option: --bogus")]).toEqual([2, true]);
+});
+
 test("a committed docs change prints the by-hand text and runs the backticked command", () => {
   put(repo, "docs/a.md");
   commit(repo, "docs");

@@ -21,7 +21,28 @@ const finish = (code: number, lines: string[]): never => {
   process.exit(code);
 };
 
+const USAGE = [
+  "usage: maint-check [<base>] [--plan]",
+  "",
+  "Runs the checks that docs/MAINTENANCE.md selects for the paths changed since <base>",
+  "(default: main), uncommitted files and submodules included.",
+  "",
+  "  --plan  print the parsed table and checks as JSON, and run nothing",
+  "",
+  "Result words:",
+  "  PASS     the check met its expected result",
+  "  READ     the command exited 0; compare its output with the expected text",
+  "  FAIL     the check failed",
+  "  BY HAND  not run; do this check yourself",
+  "  no row   no table row covers this path",
+  "",
+  "Exit codes: 0 no FAIL, 1 a FAIL, 2 the script could not do its work",
+];
+
 const args = process.argv.slice(2);
+if (args.includes("--help") || args.includes("-h")) finish(0, USAGE);
+const badOption = args.find(arg => arg.startsWith("-") && arg !== "--plan");
+if (badOption) finish(2, [`unknown option: ${badOption}; try maint-check --help`]);
 const planOnly = args.includes("--plan");
 const base = args.find(arg => arg !== "--plan") ?? "main";
 

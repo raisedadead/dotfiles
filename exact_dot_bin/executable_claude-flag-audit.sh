@@ -7,7 +7,7 @@ for a in "$@"; do
 	case "$a" in
 	-h | --help)
 		echo "Usage: claude-flag-audit.sh [days] [-v|--verbose]"
-		echo "Lists Fable safeguard model_refusal_fallback events across all Claude transcripts."
+		echo "Lists safeguard model_refusal_fallback events, for any model, across all Claude transcripts."
 		echo "  -v  also print requestId + apiRefusalExplanation per event (cite to Anthropic support)"
 		exit 0
 		;;
@@ -103,6 +103,6 @@ by_cwd = Counter(e["cwd"] for e in events)
 print(f"\ntotal {len(events)} | last 7d {sum(1 for e in events if e['ts'] >= week_ago)}")
 print("by category:", ", ".join(f"{k}={v}" for k, v in by_cat.most_common()))
 print("by repo:", ", ".join(f"{k}={v}" for k, v in by_cwd.most_common()))
-print("\nrecovery: new session (never /model fable in flagged session — re-flags)")
+print("\nrecovery: start a new session; a switch back to the flagged model in the same session can flag again")
 print("feedback: /feedback | toggle: /config → switch models when flagged → OFF")
 EOF
