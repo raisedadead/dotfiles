@@ -10,7 +10,8 @@ type Done = { code: number; out: string; err: string };
 const CONTEXT = "orbstack";
 const LABEL = "testbox";
 const SETUP_LABEL = "testbox.setup";
-const LIMITS = ["--cpus", "4", "--memory", "8g", "--memory-swap", "8g", "--pids-limit", "4096"];
+const MAX_CPUS = 4;
+const limits = (cpus: number): string[] => ["--cpus", String(cpus), "--memory", "8g", "--memory-swap", "8g", "--pids-limit", "4096"];
 const KEEP_MS = 7 * 86_400_000;
 const SUMMARY_LINES = 20;
 const TAIL_BYTES = 65_536;
@@ -37,7 +38,7 @@ const SETUP = 'cp -R /src/. /work/ && exec sh -c "$1"';
 const USAGE = [
   "usage: testbox [--box <dir>] [--src <dir>] [--all] [--fresh] [--] <command...>",
   "",
-  "Runs one command on a copy of a folder, in a container with 4 CPUs and 8 GiB.",
+  "Runs one command on a copy of a folder, in a container with at most 4 CPUs and 8 GiB.",
   "One run at a time on this Mac. With no change since a pass, it prints that pass.",
   "",
   "  --box <dir>  the folder of Dockerfile and box.json (default: <scratch-path>/testbox)",
@@ -75,6 +76,7 @@ let stage = "";
 let child: Bun.Subprocess | undefined;
 let container = "";
 let saved = "";
+let cpus = MAX_CPUS;
 
 const note = (text: string) => writeSync(2, `testbox: ${text}\n`);
 const fail = (code: number, text: string): never => {
@@ -309,8 +311,10 @@ const reuse = (path: string) => {
 
 const checkDocker = async () => {
   if (!Bun.which("docker")) fail(3, "no docker command; install OrbStack, then run: orb start");
-  const { code } = await quiet(docker("version", "--format", "{{.Server.Version}}"), { timeout: DOCKER_WAIT_MS });
+  const { code, out } = await quiet(docker("info", "--format", "{{.NCPU}}"), { timeout: DOCKER_WAIT_MS });
   if (code !== 0) fail(3, "Docker does not answer; run: orb start");
+  const count = Number(out.trim());
+  if (Number.isInteger(count) && count >= 1) cpus = Math.min(MAX_CPUS, count);
 };
 
 // lockf locks the open file, which this process shares, so the lock lives until this process ends.
@@ -366,7 +370,7 @@ const ensureImage = async (repo: string, tag: string, dockerfile: string, values
 
 const runArgs = (name: string, tag: string, network: boolean, mounts: string[], script: string, argv: string[]): string[] =>
   docker(
-    "run", "--rm", "--init", "--name", name, "--label", LABEL, ...LIMITS,
+    "run", "--rm", "--init", "--name", name, "--label", LABEL, ...limits(cpus),
     "--network", network ? "bridge" : "none", "--env", "CI=1",
     ...mounts.flatMap(mount => ["--mount", mount]),
     "--workdir", "/work", "--entrypoint", "sh", tag, "-c", script, "testbox", ...argv,
@@ -440,7 +444,7 @@ if (!files.size) fail(2, `no file to copy from ${src}${options.all ? "" : "; for
 for (const path of box.setupFiles) if (!/^(file|exec) /.test(files.get(path) ?? "")) fail(2, `setupFiles: ${path} is not a file in the copy of ${src}`);
 
 const script = sha(readFileSync(import.meta.path));
-const passOf = (image: string): string => join(passes, `${sha(JSON.stringify([script, image, tag, LIMITS, options.command, [...files]]))}.json`);
+const passOf = (image: string): string => join(passes, `${sha(JSON.stringify([script, image, tag, limits(MAX_CPUS), options.command, [...files]]))}.json`);
 
 await checkDocker();
 const built = await imageId(tag);

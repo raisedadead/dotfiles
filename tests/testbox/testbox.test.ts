@@ -19,7 +19,9 @@ env > "$stub/env"
 [ "$1 $2" = "--context orbstack" ] || { echo "no context" >&2; exit 99; }
 shift 2
 case "$1 $2" in
-  "version "*) [ ! -f "$stub/down" ] || { echo "Cannot connect" >&2; exit 1; } ;;
+  "info "*)
+    [ ! -f "$stub/down" ] || { echo 0; echo "Cannot connect" >&2; exit 1; }
+    cat "$stub/ncpu" 2>/dev/null || echo 10 ;;
   "image inspect") for last; do :; done; grep -qxF "$last" "$stub/images" 2>/dev/null && cat "$stub/id" 2>/dev/null || grep -xF "$last" "$stub/images" 2>/dev/null ;;
   "image ls") cat "$stub/images" 2>/dev/null; exit 0 ;;
   "buildx build")
@@ -186,6 +188,23 @@ test("the container has fixed limits, no network, a read-only source and no Mac 
   expect(text("env")).not.toContain("ONLY_ON_THE_MAC");
   expect(calls("")).toHaveLength(text("calls").trim().split("\n").length);
   expect(readdirSync(join(state, "stage"))).toEqual([]);
+});
+
+test.each([
+  ["1", "1"], ["2", "2"], ["4", "4"], ["10", "4"],
+  ["", "4"], ["0", "4"], ["-2", "4"], ["2.5", "4"], ["many", "4"],
+])("a VM that reports %p CPUs gives the run and the setup %s", async (reported, cpus) => {
+  put("ncpu", `${reported}\n`);
+  config({ name: "demo", setup: "npm ci" });
+  expect((await go("true")).code).toBe(0);
+  expect(runs().map(argv => after(argv, "--cpus"))).toEqual([cpus, cpus]);
+});
+
+test("a change of the CPUs of the VM keeps the saved pass", async () => {
+  await go("true");
+  put("ncpu", "2\n");
+  expect((await go("true")).err).toContain("no change since that pass");
+  expect(runs()).toHaveLength(1);
 });
 
 test("network true opens the network of the command, and each run says so", async () => {
