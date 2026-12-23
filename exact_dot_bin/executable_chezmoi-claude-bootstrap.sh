@@ -78,7 +78,18 @@ step_mcp() {
 		return 1
 	fi
 	if ((CHECK_ONLY)); then
-		if [[ -z "$(chezmoi diff "$HOME/.claude.json" 2>/dev/null)" ]]; then
+		if [[ ! -s "$HOME/.claude.json" ]]; then
+			warn "MCP drift — run 'chezmoi apply ~/.claude.json'"
+			return 1
+		fi
+		local want have
+		local pick='if length == 1 and (.[0] | type) == "object" then .[0].mcpServers else error("not one object") end'
+		if ! want=$(chezmoi cat "$HOME/.claude.json" 2>/dev/null | jq -S -s "$pick" 2>/dev/null) ||
+			! have=$(jq -S -s "$pick" "$HOME/.claude.json" 2>/dev/null); then
+			warn "cannot compare the MCP servers — check chezmoi and jq"
+			return 1
+		fi
+		if [[ "$want" == "$have" ]]; then
 			ok "MCP in sync"
 			return 0
 		fi
