@@ -56,7 +56,7 @@ Use `security-review` for authentication, user input, a webhook or a new depende
 ## Other plugin skills
 
 - `worktrunk:*` covers the `wt` command, and `cloudflare:*` covers Cloudflare products.
-- `dossier:ship` lands a dossier, and `dossier:close` ends it.
+- `dossier:ship` lands a dossier, and `dossier:close` ends it. A check that waits for a trial does not hold it open: it is a dated line in the open-work list.
 - For UI work, such as a component, a dashboard or motion, load the narrow `emil:*` skill. If none fits, load `emil:emil-design-eng`.
 - For the visual design of a whole page or site, load `taste-skill:design-taste-frontend`. For its copy, load `taste-skill:taste-copywriting`.
 

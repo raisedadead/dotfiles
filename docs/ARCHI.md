@@ -193,7 +193,14 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
-A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides. After a change to `GIT.md`, also apply `~/.omp/agent/RULES.md` and `~/.pi/agent/AGENTS.md`.
+A rule of how to work holds for the three agents. To add or change one:
+
+1. Write it once, in the shared page that all the agents that need it read. The list above says who reads each page: only `GIT.md`, `WORKSPACE.md` and the "Tenets" of `CORE.md` reach Pi, and only `GIT.md` is copied into the page of the Oh My Pi workers.
+1. When no shared page reaches an agent, write the rule on the page of that agent too, in the same change.
+1. Search the three agent directories, `docs/` and the first-party plugins for text that says otherwise, and correct it.
+1. Apply each changed page, so that the next session of each agent reads it.
+
+A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides. After a change to `GIT.md`, also apply `~/.omp/agent/RULES.md` and `~/.pi/agent/AGENTS.md`. After a change to the "Tenets" of `CORE.md`, also apply `~/.pi/agent/AGENTS.md`.
 
 Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
