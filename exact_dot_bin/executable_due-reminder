@@ -1,0 +1,305 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, type Dirent } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+
+const REMINDCTL = "/opt/homebrew/bin/remindctl";
+const LIST = "Reminders";
+const MARKER = "[due-reminder]";
+const MAX_DEPTH = 4;
+const CHECK_TIMEOUT = 300_000;
+const ALERT = 'display notification "See ~/Library/Logs/local.due-reminder.log" with title "Open work reminder failed"';
+const CHECK_LINE = /^\s*(?:[-*]\s+)?Check:(.*)$/;
+const SKIP = new Set(["node_modules", "_archive", ".git", ".scratchpad"]);
+const LATER = /^\s*[-*]\s*O\d+\s+later\b/;
+const DATED = /·\s*until\b|\buntil\s+\d{4}-\d{1,2}-\d{1,2}/;
+const ITEM = /^- O(\d+) later [AH] (.+?) · until (\d{4}-\d{2}-\d{2})\s*$/;
+const ALLOWED = /^rig-metrics(?: ([1-9]|[1-5][0-9]|60))?$/;
+
+type Result = { code: number; out: string; err: string };
+
+type Deps = { now: Date; home: string; remind: (args: string[]) => Result; alert: () => Result; print: (line: string) => void };
+
+type Item = { id: string; title: string; since: string };
+
+type Due = { items: Item[]; unparsed: number[] };
+
+type Shown = { id: string; listName: string; isCompleted: boolean; notes?: string };
+
+const two = (n: number): string => String(n).padStart(2, "0");
+const dayOf = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+const stamp = (at: Date): string => `${dayOf(at)} ${two(at.getHours())}:${two(at.getMinutes())}`;
+const isSystemError = (error: unknown): error is NodeJS.ErrnoException => error instanceof Error && "code" in error;
+
+export function dueAt(now: Date): string {
+  const morning = new Date(now);
+  morning.setHours(9, 30, 0, 0);
+
+  return stamp(now < morning ? morning : new Date(now.getTime() + 5 * 60_000));
+}
+
+function isDate(text: string): boolean {
+  const at = new Date(`${text}T12:00:00`);
+
+  return !Number.isNaN(at.getTime()) && dayOf(at) === text;
+}
+
+export function dueItems(text: string, today: string): Due {
+  const items: Item[] = [];
+  const unparsed: number[] = [];
+
+  text.split("\n").forEach((line, index) => {
+    if (!LATER.test(line) || !DATED.test(line)) return;
+
+    const [, number, title, since] = ITEM.exec(line) ?? [];
+
+    if (!since || !isDate(since)) unparsed.push(index + 1);
+    else if (since <= today) items.push({ id: `O${number}`, title, since });
+  });
+
+  return { items, unparsed };
+}
+
+export function checksFor(text: string, id: string): string[] {
+  const found: string[] = [];
+  let notes = false;
+  let mine = false;
+
+  for (const line of text.split("\n")) {
+    if (line.startsWith("## ")) {
+      notes = line.trim() === "## Notes";
+      mine = false;
+    } else if (line.startsWith("### ")) mine = notes && line.slice(4).trim().split(/\s+/)[0] === id;
+    else {
+      const command = mine ? CHECK_LINE.exec(line)?.[1] : undefined;
+
+      if (command !== undefined) found.push(command.trim());
+    }
+  }
+
+  return found;
+}
+
+function findFiles(root: string) {
+  const files: { path: string; text: string }[] = [];
+  const unread: string[] = [];
+
+  const walk = (dir: string, depth: number): void => {
+    let entries: Dirent[];
+
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch (error) {
+      if (depth === 0 || !isSystemError(error) || error.code !== "ENOENT") unread.push(dir);
+
+      return;
+    }
+
+    const path = join(dir, ".scratchpad/OPEN-WORK.md");
+
+    try {
+      files.push({ path, text: readFileSync(path, "utf8") });
+    } catch (error) {
+      if (!isSystemError(error) || !["ENOENT", "ENOTDIR"].includes(error.code ?? "")) unread.push(path);
+    }
+
+    if (depth === MAX_DEPTH) return;
+
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isDirectory() && !SKIP.has(entry.name)) walk(join(dir, entry.name), depth + 1);
+    }
+  };
+
+  walk(root, 0);
+
+  return { files, unread };
+}
+
+function runCheck(days: string | undefined, home: string): Result {
+  const argv = [process.execPath, "--no-env-file", "--config=/dev/null", join(home, ".bin/rig-metrics"), ...(days ? [days] : [])];
+  const proc = Bun.spawnSync(argv, { env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe", timeout: CHECK_TIMEOUT });
+
+  return { code: proc.exitCode ?? 1, out: proc.stdout.toString(), err: proc.stderr.toString() };
+}
+
+function check(commands: string[], file: string, home: string, save: boolean) {
+  const notes: string[] = [];
+  const output: string[] = [];
+  let failed = false;
+
+  for (const command of commands) {
+    const match = ALLOWED.exec(command);
+
+    if (!match) {
+      notes.push("check not allowed");
+      continue;
+    }
+
+    const result = runCheck(match[1], home);
+
+    if (result.code === 0) output.push(result.out);
+    else {
+      failed = true;
+      output.push(`${result.out}${result.err}exit ${result.code}\n`);
+    }
+  }
+
+  if (!output.length) return { notes, failed };
+
+  try {
+    if (save) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, output.join(""));
+    }
+
+    notes.push(`${failed ? "check failed" : "check"}: ${file}`);
+  } catch {
+    failed = true;
+    notes.push(`check failed: could not save ${file}`);
+  }
+
+  return { notes, failed };
+}
+
+function collect(roots: string[], home: string, today: string, save: boolean) {
+  const lines: string[] = [];
+  const problems: string[] = [];
+  let failedChecks = 0;
+
+  for (const root of roots) {
+    const { files, unread } = findFiles(root);
+    problems.push(...unread.map(path => `not read: ${path}`));
+
+    for (const { path, text } of files) {
+      const { items, unparsed } = dueItems(text, today);
+      const project = basename(dirname(dirname(path)));
+      problems.push(...unparsed.map(line => `not parsed: ${path} line ${line}`));
+
+      for (const item of items) {
+        const file = join(dirname(path), "checks", `${item.id}-${today}.txt`);
+        const result = check(checksFor(text, item.id), file, home, save);
+
+        if (result.failed) failedChecks += 1;
+
+        lines.push([`${project} ${item.id} ${item.title} (since ${item.since})`, ...result.notes].join(" · "));
+      }
+    }
+  }
+
+  return { lines, problems, failedChecks };
+}
+
+function ownOpen(remind: Deps["remind"]): Shown[] {
+  const shown = remind(["show", "open", "--list", LIST, "--json", "--no-input"]);
+
+  if (shown.code !== 0) throw new Error(shown.err.trim() || `exit ${shown.code}`);
+
+  const all: Shown[] = JSON.parse(shown.out);
+
+  return all.filter(one => one.listName === LIST && !one.isCompleted && one.notes?.split(/\r?\n/).includes(MARKER));
+}
+
+function parse(argv: string[], home: string) {
+  const roots: string[] = [];
+  let dry = false;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === "--dry-run") dry = true;
+    else if (argv[i] === "--root" && argv[i + 1]) roots.push(resolve(argv[++i]));
+    else return undefined;
+  }
+
+  return { dry, roots: roots.length ? roots : [join(home, ".dotfiles"), join(home, "DEV")] };
+}
+
+const counted = (n: number, what: string): string => `${n} ${what}${n > 1 ? "s" : ""} failed`;
+
+function spawn(argv: string[]): Result {
+  try {
+    const proc = Bun.spawnSync(argv, { stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+    const out = proc.stdout.toString();
+
+    return { code: proc.exitCode ?? 1, out, err: proc.stderr.toString() || out };
+  } catch (error) {
+    return { code: 127, out: "", err: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+export const notify = (): Result => spawn(["/usr/bin/osascript", "-e", ALERT]);
+
+export function main(argv: string[], { now, home, remind, alert, print }: Deps): number {
+  const options = parse(argv, home);
+
+  if (!options) {
+    print("usage: due-reminder [--dry-run] [--root <dir>]...");
+
+    return 64;
+  }
+
+  const { lines, problems, failedChecks } = collect(options.roots, home, dayOf(now), !options.dry);
+
+  const raise = (): void => {
+    if (options.dry) return;
+
+    const result = alert();
+
+    if (result.code !== 0) print(`notification failed: ${result.err.trim() || `exit ${result.code}`}`);
+  };
+
+  let own: Shown[];
+
+  try {
+    own = ownOpen(remind);
+  } catch (error) {
+    [...lines, ...problems].forEach(line => print(line));
+    print(`remindctl show failed: ${error instanceof Error ? error.message : String(error)}`);
+    raise();
+
+    return 1;
+  }
+
+  let failedCalls = 0;
+
+  const write = (args: string[]): void => {
+    if (options.dry) return print(`would run: remindctl ${args[0]} ${args[0] === "add" ? "" : args[1]}`.trimEnd());
+
+    const result = remind([...args, "--json", "--no-input"]);
+
+    if (result.code === 0) return;
+
+    failedCalls += 1;
+    print(`remindctl ${args[0]} failed: ${result.err.trim() || `exit ${result.code}`}`);
+  };
+
+  const wanted = lines.length > 0 || problems.length > 0 || failedChecks > 0;
+  const [keep, ...extra] = own;
+
+  for (const one of wanted ? extra : own) write(["complete", one.id]);
+
+  if (!wanted) print("nothing due");
+  else {
+    const failures = [
+      problems.length ? `${problems.length} not read` : "",
+      failedChecks ? counted(failedChecks, "check") : "",
+      failedCalls ? counted(failedCalls, "remindctl call") : "",
+    ].filter(Boolean);
+
+    const title = failures.length ? `FAILED: open work, ${lines.length} due` : `Open work: ${lines.length} due`;
+    const notes = [...(failures.length ? [`FAILED: ${failures.join(", ")}`] : []), ...lines, ...problems, MARKER].join("\n");
+    const due = dueAt(now);
+    const fields = ["--title", title, "--due", due, "--alarm", due, "--notes", notes];
+
+    print(`${title}, due ${due}`);
+    print(notes);
+    write(keep ? ["edit", keep.id, ...fields] : ["add", "--list", LIST, ...fields]);
+  }
+
+  if (failedCalls) raise();
+
+  return problems.length || failedChecks || failedCalls ? 1 : 0;
+}
+
+if (import.meta.main) {
+  const remind = (args: string[]): Result => spawn([REMINDCTL, ...args]);
+
+  process.exit(main(process.argv.slice(2), { now: new Date(), home: process.env.HOME ?? "", remind, alert: notify, print: line => console.log(line) }));
+}

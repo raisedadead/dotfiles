@@ -235,6 +235,19 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 
 The `cards` object counts the lines of `~/.local/state/jev/asks.jsonl` with the answer `ask`, by day and by area. The script never reads the `command` and `summary` fields of that file. Check: [G1](MAINTENANCE.md#g1-rig-metrics).
 
+### Due reminder
+
+[due-reminder](../exact_dot_bin/executable_due-reminder) `[--dry-run] [--root <dir>]...` keeps one open reminder in the list `Reminders` for the dated open-work lines that are due. The launchd job [local.due-reminder](../Library/LaunchAgents/local.due-reminder.plist.tmpl) runs it at 09:00 and writes `~/Library/Logs/local.due-reminder.log`.
+
+- It reads each `.scratchpad/OPEN-WORK.md` under `~/.dotfiles` and `~/DEV`, to a depth of four folders. It does not change these files.
+- A line is due when it has the form `- O<N> later <A|H> <title> · until <YYYY-MM-DD>` and the date is today or earlier.
+- A line `Check: <command>` under `### O<N>` in `## Notes` names a check. The line can have a list marker or an indent. The only allowed command is `rig-metrics`, with an optional number of days from 1 to 60. The script saves the output in `.scratchpad/checks/`.
+- The reminder is due at 09:30, or in 5 minutes after that time. The script finds its own reminder by a line of the notes that is `[due-reminder]`.
+- Exit 1 means that a read, a check or a `remindctl` call failed. The title of the reminder then starts with `FAILED:`.
+- If a `remindctl` call fails, a macOS notification also tells you to read the log. Exit 64 means a wrong argument.
+
+The script needs `/opt/homebrew/bin/remindctl` and access to Reminders. To start the job after the first apply, run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.due-reminder.plist`. Check: `bun test ./tests/due-reminder`.
+
 ### Job scripts
 
 Seven bun scripts in `~/.bin` do the mechanical steps of a job. Exit 0 is done. Exit 1 is a failure, or a found change for `chezmoi-preview`. Exit 2 means that the script could not do its work. `ci-wait` and `testbox` have more codes: see their `--help`.
