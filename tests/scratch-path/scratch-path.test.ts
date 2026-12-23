@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -150,4 +150,43 @@ test("outside a repo prints ~/.scratchpad", () => {
   const dir = join(root, "loose");
   mkdirSync(dir);
   expect(run(dir)).toEqual({ code: 0, out: `${root}/.scratchpad` });
+});
+
+test("a missing object starts no fetch program that the repo sets", () => {
+  const dir = repo("partial", true);
+  const ran = join(root, "ran");
+  writeFileSync(join(root, "fetcher"), `#!/bin/sh\ntouch ${ran}\nexit 1\n`);
+  chmodSync(join(root, "fetcher"), 0o755);
+  mkdirSync(join(dir, ".scratchpad"));
+  mkdirSync(join(dir, "keep"));
+  writeFileSync(join(dir, ".scratchpad", "notes.md"), "x\n");
+  writeFileSync(join(dir, "keep", "a"), "x\n");
+  git(dir, "add", "-f", ".scratchpad/notes.md", "keep");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "two");
+  git(dir, "sparse-checkout", "set", "--cone", "--sparse-index", "keep");
+  const tree = git(dir, "rev-parse", "HEAD:.scratchpad");
+  rmSync(join(dir, ".git/objects", tree.slice(0, 2), tree.slice(2)));
+  git(dir, "config", "core.repositoryFormatVersion", "1");
+  git(dir, "config", "extensions.partialClone", "origin");
+  git(dir, "config", "remote.origin.url", root);
+  git(dir, "config", "remote.origin.promisor", "true");
+  git(dir, "config", "remote.origin.uploadpack", join(root, "fetcher"));
+  Bun.spawnSync(["git", "-C", dir, "ls-files"], { env: gitEnv() });
+  expect(existsSync(ran)).toBe(true);
+  rmSync(ran);
+  expect(run(dir)).toEqual({ code: 0, out: `${root}/.scratchpad` });
+  expect(existsSync(ran)).toBe(false);
+});
+
+test("a file monitor that the repo sets does not run", () => {
+  const dir = repo("monitored", true);
+  const ran = join(root, "ran");
+  writeFileSync(join(root, "monitor"), `#!/bin/sh\ntouch ${ran}\n`);
+  chmodSync(join(root, "monitor"), 0o755);
+  git(dir, "config", "core.fsmonitor", join(root, "monitor"));
+  git(dir, "ls-files");
+  expect(existsSync(ran)).toBe(true);
+  rmSync(ran);
+  expect(run(dir)).toEqual({ code: 0, out: `${dir}/.scratchpad` });
+  expect(existsSync(ran)).toBe(false);
 });

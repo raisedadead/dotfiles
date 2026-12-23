@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bun --no-env-file --config=/dev/null
-import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 type Box = { name: string; network: boolean; minutes: number; setup?: string; setupFiles: string[]; versions: Record<string, string> };
@@ -23,7 +23,10 @@ const MINUTES = 30;
 const MAX_MINUTES = 120;
 const BUILD_MINUTES = 10;
 const TIMED_OUT = 124;
+const SHEBANG_BYTES = 1024;
+const MAX_INTERPRETERS = 4;
 const TOOL = /^[A-Za-z0-9][\w.-]*$/;
+const OPTION = /^-[\w-]*$/;
 const KEY = /^[0-9a-f]{64}$/;
 const PLAIN = /^(\.git|\.scratchpad)$/i;
 const OPEN_NAMES = [/^\.env\.(example|sample)$/, /^id_(rsa|dsa|ecdsa|ed25519).*\.pub$/, /^(ca|cacert|cert|chain|fullchain)\.pem$/];
@@ -55,7 +58,10 @@ const USAGE = [
   '  versions    {"NAME": "tool"}: runs `tool --version` on the Mac, and gives the',
   "              output to the Dockerfile as the build argument NAME. It runs in an",
   "              empty folder, so it does not see a version that the project pins:",
-  "              put that one in the Dockerfile. A tool in the source is not run.",
+  "              put that one in the Dockerfile. A tool or an interpreter in the",
+  "              source, in the repo that holds it or in its main checkout, is not",
+  "              run. Known gaps: a script elsewhere that itself starts a file of",
+  "              the source, and a tool in another worktree of the repo, do run.",
   "",
   "Put no secret in Dockerfile or box.json: the image keeps what they hold.",
   "",
@@ -107,9 +113,9 @@ process.stdout.on("error", () => stop(141));
 const sha = (value: string | Uint8Array): string => new Bun.CryptoHasher("sha256").update(value).digest("hex");
 const tailOf = (text: string, count: number): string => text.trimEnd().split("\n").slice(-count).join("\n");
 
-const quiet = async (argv: string[], options: { stdin?: string; timeout?: number } = {}): Promise<Done> => {
+const quiet = async (argv: string[], options: { stdin?: string; timeout?: number; env?: Record<string, string> } = {}): Promise<Done> => {
   const proc = Bun.spawn(argv, {
-    env: CLEAN,
+    env: { ...CLEAN, ...options.env },
     stdin: options.stdin === undefined ? "ignore" : Buffer.from(options.stdin),
     stdout: "pipe",
     stderr: "pipe",
@@ -185,13 +191,70 @@ const readBox = (dir: string): { box: Box; dockerfile: string; config: string } 
   return { box: { name, network, minutes, setup, setupFiles, versions: tools }, dockerfile, config };
 };
 
+const mainCheckoutOf = (marker: string): string[] => {
+  try {
+    const main = /^gitdir: (.+?)\/\.git\//.exec(readFileSync(marker, "utf8"))?.[1];
+    return main ? [realpathSync(resolve(dirname(marker), main))] : [];
+  } catch {
+    return [];
+  }
+};
+
+const projectRoots = (source: string): string[] => {
+  const roots = new Set([source]);
+  for (let dir = source; ; dir = dirname(dir)) {
+    const marker = join(dir, ".git");
+    // security: read no git config here, because the project can set core.worktree to another folder.
+    if (existsSync(marker)) for (const root of [dir, ...mainCheckoutOf(marker)]) roots.add(root);
+    if (dir === dirname(dir)) return [...roots];
+  }
+};
+
+const shebangOf = (path: string): string[] | undefined => {
+  const head = Buffer.alloc(SHEBANG_BYTES);
+  const fd = openSync(path, "r");
+  const text = head.toString("utf8", 0, readSync(fd, head));
+  closeSync(fd);
+  if (!text.startsWith("#!")) return undefined;
+  const end = text.indexOf("\n");
+  return end < 0 ? [] : text.slice(2, end).split(/[ \t]+/).filter(Boolean);
+};
+
+const isEnv = (path: string): boolean => [path, realpathSync(path)].some(name => /\/g?env$/i.test(name));
+
 const versionsOf = (box: Box, source: string, cwd: string): string[] => {
-  const outside = (path: string): boolean => !plain(`${realpathSync(path)}/`).startsWith(plain(`${source}/`));
+  const roots = projectRoots(source);
+  const outside = (path: string): boolean => {
+    const real = plain(join(realpathSync(path), "/"));
+    return !roots.some(root => real.startsWith(plain(join(root, "/"))));
+  };
   const dirs = CLEAN.PATH.split(":").filter(dir => isAbsolute(dir) && existsSync(dir) && outside(dir));
   const PATH = dirs.join(":");
+
+  const runsOutside = (path: string, depth = 0): boolean => {
+    if (depth > MAX_INTERPRETERS || !isAbsolute(path) || !existsSync(path) || !outside(path)) return false;
+    const line = shebangOf(path);
+    if (!line) return true;
+    const [interpreter = "", ...words] = line;
+    if (!runsOutside(interpreter, depth + 1)) return false;
+    // security: a launcher such as nice needs a plain word to name its program, so only short options may follow.
+    const onlyOptions = (rest: string[]): boolean => rest.every(word => OPTION.test(word));
+    if (!isEnv(interpreter)) return onlyOptions(words);
+    const [name = "", ...rest] = words[0] === "-S" ? words.slice(1) : words;
+    const command = TOOL.test(name) ? Bun.which(name, { PATH }) : null;
+    return command !== null && !isEnv(command) && onlyOptions(rest) && runsOutside(command, depth + 1);
+  };
+  const isSafe = (path: string): boolean => {
+    try {
+      return runsOutside(path);
+    } catch {
+      return false;
+    }
+  };
+
   return Object.entries(box.versions).map(([key, tool]) => {
-    const found = dirs.map(dir => Bun.which(tool, { PATH: dir })).find(path => path && outside(path));
-    if (!found) return fail(2, `versions.${key}: no ${tool} on PATH outside ${source}`);
+    const found = dirs.map(dir => Bun.which(tool, { PATH: dir })).find(path => path && isSafe(path));
+    if (!found) return fail(2, `versions.${key}: no ${tool} on PATH outside ${roots.join(", ")}`);
     const ran = Bun.spawnSync([found, "--version"], { cwd, env: { ...CLEAN, PATH }, stdout: "pipe", stderr: "ignore", timeout: VERSION_WAIT_MS });
     const value = ran.stdout.toString().trim();
     return ran.exitCode === 0 && value ? `${key}=${value}` : fail(2, `versions.${key}: ${tool} --version gave no value (exit ${ran.exitCode})`);
@@ -210,7 +273,7 @@ const walk = (dir: string, prefix = ""): string[] =>
     return PLAIN.test(entry.name) || isSecret(entry.name) ? [path] : walk(dir, `${path}/`);
   });
 
-const gitIn = (src: string, ...args: string[]) => quiet(["git", "-c", "core.fsmonitor=false", "-C", src, ...args]);
+const gitIn = (src: string, ...args: string[]) => quiet(["git", "-c", "core.fsmonitor=false", "-C", src, ...args], { env: { GIT_NO_LAZY_FETCH: "1" } });
 
 const listFiles = async (src: string, all: boolean): Promise<string[]> => {
   if (all) return walk(src);

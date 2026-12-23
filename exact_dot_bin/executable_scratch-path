@@ -2,7 +2,9 @@
 import { existsSync } from "node:fs";
 
 const git = (cwd: string, ...args: string[]) => {
-  const proc = Bun.spawnSync(["git", "-C", cwd, ...args], { stdout: "pipe", stderr: "pipe" });
+  // security: a repo can name a program for core.fsmonitor or for the fetch of a missing object, and ls-files runs it.
+  const env = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+  const proc = Bun.spawnSync(["git", "-c", "core.fsmonitor=false", "-C", cwd, ...args], { env, stdout: "pipe", stderr: "pipe" });
   return { code: proc.exitCode, out: proc.stdout.toString().trim() };
 };
 

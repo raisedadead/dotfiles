@@ -255,6 +255,28 @@ test("a file monitor that the project sets does not run", async () => {
   expect(existsSync(join(root, "ran"))).toBe(false);
 });
 
+test("a missing object starts no fetch program that the project sets", async () => {
+  git("init", "-q");
+  write(join(src, ".gitignore"), "out\n");
+  write(join(src, "untracked.txt"), "x");
+  git("add", ".gitignore", "a.txt");
+  git("update-index", "--skip-worktree", ".gitignore");
+  const blob = git("rev-parse", ":.gitignore").stdout.toString().trim();
+  rmSync(join(src, ".gitignore"));
+  rmSync(join(src, ".git/objects", blob.slice(0, 2), blob.slice(2)));
+  tool(join(root, "fetcher"), `touch ${root}/ran; exit 1`);
+  git("config", "core.repositoryFormatVersion", "1");
+  git("config", "extensions.partialClone", "origin");
+  git("config", "remote.origin.url", root);
+  git("config", "remote.origin.promisor", "true");
+  git("config", "remote.origin.uploadpack", join(root, "fetcher"));
+  git("ls-files", "--others", "--exclude-standard");
+  expect(existsSync(join(root, "ran"))).toBe(true);
+  rmSync(join(root, "ran"));
+  await go("true");
+  expect(existsSync(join(root, "ran"))).toBe(false);
+});
+
 test("a file below a folder that became a link out of the source stays out", async () => {
   git("init", "-q");
   write(join(src, "dir/file"), "in");
@@ -404,6 +426,68 @@ test("a version tool gets only --version and a clean environment, and never come
   expect(cwd).toStartWith(`${state}/stage/`);
   expect(rest).toBe("0|--version|");
   expect(existsSync(join(root, "ran"))).toBe(false);
+});
+
+test("a version tool does not run when its interpreter comes from the source", async () => {
+  config({ name: "demo", versions: { V: "demo-tool" } });
+  tool(join(src, "node"),`touch ${root}/ran; echo 6.6.6`);
+  symlinkSync(join(src, "node"), join(root, "bin/hop-node"));
+  tool(join(root, "bin/chain"), "echo 1");
+  writeFileSync(join(root, "bin/chain"), `#!${src}/node\n`);
+  const lines = [
+    "/usr/bin/env hop-node", "/usr/bin/env -S hop-node --flag", "/usr/bin/env -i hop-node", "/usr/bin/env A=b hop-node", "/usr/bin/env chain",
+    "/usr/bin/env", "/usr/bin/env no-such-command", ` ${root}/bin/hop-node`, `${src}/node`, `${root}/bin/chain`, "sh", "", `/bin/sh ${"x".repeat(2000)}`,
+    "/usr/bin/env -S env hop-node", "/usr/bin/env -S env -Shop-node", "/usr/bin/env -S nice hop-node", "/usr/bin/env nice hop-node", "/usr/bin/nice hop-node",
+    "/usr/bin/nice -n 5 hop-node", "/usr/bin/time hop-node", "/usr/bin/env -S sh -c hop-node", "/bin/sh -c hop-node",
+  ];
+  for (const line of lines) {
+    tool(join(root, "bin/demo-tool"), "");
+    writeFileSync(join(root, "bin/demo-tool"), `#!${line}\necho 1.2.3\n`);
+    const { code, err } = await go("true");
+    expect([line, code, err]).toEqual([line, 2, `testbox: error: versions.V: no demo-tool on PATH outside ${src}\n`]);
+  }
+  expect(existsSync(join(root, "ran"))).toBe(false);
+});
+
+test("a version tool runs when its interpreter is outside the source", async () => {
+  config({ name: "demo", versions: { V: "demo-tool" } });
+  tool(join(root, "bin/demo-tool"), "");
+  for (const line of ["/bin/sh", " /bin/sh -e", "/usr/bin/env sh", "/usr/bin/env -S sh -e"]) {
+    writeFileSync(join(root, "bin/demo-tool"),`#!${line}\necho 1.2.3\n`);
+    expect([line, (await go("true")).code]).toEqual([line, 0]);
+  }
+  expect(calls("buildx build")[0]).toContain("--build-arg V=1.2.3");
+});
+
+test("with a subfolder as the source, a version tool elsewhere in the repo does not run", async () => {
+  config({ name: "demo", versions: { V: "demo-tool" } });
+  git("init", "-q");
+  git("config", "core.worktree", join(root, "elsewhere"));
+  write(join(src, "app/a.txt"), "a");
+  tool(join(src, "tools/demo-tool"), `touch ${root}/ran; echo 6.6.6`);
+  symlinkSync(join(src, "tools/demo-tool"), join(root, "bin/demo-tool"));
+  const { code, err } = await go("--src", join(src, "app"), "--all", "true");
+  expect(code).toBe(2);
+  expect(err).toContain(`versions.V: no demo-tool on PATH outside ${src}`);
+  expect(existsSync(join(root, "ran"))).toBe(false);
+});
+
+test("with a linked worktree as the source, a version tool in the main checkout does not run", async () => {
+  config({ name: "demo", versions: { V: "demo-tool" } });
+  tool(join(root, "main/tools/demo-tool"), `touch ${root}/ran; echo 6.6.6`);
+  symlinkSync(join(root, "main/tools/demo-tool"), join(root, "bin/demo-tool"));
+  mkdirSync(join(root, "main/.git/worktrees/src"), { recursive: true });
+  for (const line of [`gitdir: ${root}/main/.git/worktrees/src\n`, "gitdir: ../main/.git/worktrees/src\n"]) {
+    write(join(src, ".git"), line);
+    const { code, err } = await go("--all", "true");
+    expect([line, code]).toEqual([line, 2]);
+    expect(err).toContain("versions.V: no demo-tool on PATH outside ");
+  }
+  expect(existsSync(join(root, "ran"))).toBe(false);
+  for (const line of ["", "gitdir: /no-such-folder/.git/worktrees/src\n"]) {
+    write(join(src, ".git"), line);
+    expect([line, (await go("--all", "true")).code]).toEqual([line, 0]);
+  }
 });
 
 test("a changed image ID or a changed testbox script runs again", async () => {
