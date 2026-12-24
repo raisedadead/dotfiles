@@ -13,6 +13,11 @@ Host github.com
   ControlPath ~/.ssh/cm-%C
   ControlPersist 60s
 
+Host home.mrugesh.net 192.168.1.200
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%C
+  ControlPersist 10m
+
 Host *
   ServerAliveInterval 60
   SetEnv TERM=xterm-256color
