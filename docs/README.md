@@ -15,7 +15,7 @@ The **source** is the configuration in `~/.dotfiles`. A **target** is the instal
 1. Initialize and install the dotfiles. Keep `--source ~/.dotfiles`:
 
    ```sh
-   brew install chezmoi git fnm
+   brew install chezmoi git
    chezmoi init --source ~/.dotfiles git@github.com:raisedadead/dotfiles.git
    ~/.dotfiles/install.sh
    ```

@@ -97,7 +97,7 @@ Keep the Ghostty shell-integration feature `path` enabled. Mouse drag selects in
 ### zsh startup and PATH
 
 - `~/.zshenv` sets `ZDOTDIR`. `.zprofile` sets PATH again after macOS `path_helper`.
-- [path.zsh](../dot_config/exact_zsh/path.zsh) prepends in order, so the last prepend wins. [dot_bashrc](../dot_bashrc) has the fnm prepend too: keep the two in sync. A GUI process reads no shell startup file and needs its own PATH.
+- [path.zsh](../dot_config/exact_zsh/path.zsh) prepends in order, so the last prepend wins. Vite+ manages Node. Its `env` file puts the Vite+ shims first in zsh and interactive bash. `path.zsh` also prepends the shim directory, so the shims stay above Homebrew after `.zprofile` in a login shell. `vp env setup` creates the `env` file, and [install.sh](../install.sh) runs it on a new Mac. A GUI process reads no shell startup file and needs its own PATH.
 - Keep the `.zshrc` order. fzf-tab loads after compinit and before highlighting and autosuggestions. Atuin loads after fzf and owns Ctrl+R.
 - Ctrl+T stays with fzf, because `bind_ai_resume` is `false` in the Atuin config. Ctrl+G at the prompt opens the Atuin threads. Ctrl+G inside the Ctrl+T picker adds the files that Git ignores.
 - `plugins.lock` pins each plugin. `zsh-plugin-update` records new pins. Capture the lock after it.

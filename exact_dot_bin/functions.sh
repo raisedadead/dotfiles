@@ -21,7 +21,6 @@ source ~/.bin/commit-past.sh
 source ~/.bin/ssh-helpers.sh
 
 # load search functions
-source ~/.bin/fnm.sh
 source ~/.bin/awake.sh
 
 # terminal title (disabled — was overwriting oh-my-posh's precmd)
@@ -36,11 +35,6 @@ alias ssh_host_remove='_mrgsh_rkh'             # remove host from known_hosts
 alias rkh='_mrgsh_rkh'                         # remove host from known_hosts
 alias cleanup='_mrgsh_cleanup'                 # cleanup macOS junk files
 alias set_default_app='_mrgsh_set_default_app' # set default app for dev files
-alias node_globals='_mrgsh_node_globals'
-alias node_use='_mrgsh_fnm_use'
-alias node_default='_mrgsh_fnm_default'
-alias node_rm='_mrgsh_fnm_rm'
-alias node_install='_mrgsh_fnm_install'
 
 # completion descriptions
 compdef '_describe "commit in the past" "(git_commit_past:\"commit with past date\")"' git_commit_past

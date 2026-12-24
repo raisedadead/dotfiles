@@ -202,7 +202,7 @@ whence -p node brew zsh
 
 Run it in bare, interactive, login and `env -i` zsh.
 
-Expected: fnm node and Homebrew come before the system copies.
+Expected: The Vite+ `node` shim and Homebrew come before the system copies.
 
 ### T4
 

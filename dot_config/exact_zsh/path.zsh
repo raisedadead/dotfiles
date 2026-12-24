@@ -15,7 +15,7 @@ _mrgsh_compose_path() {
 		"$HOMEBREW_PREFIX/sbin" \
 		"$HOMEBREW_PREFIX/bin" \
 		"$PNPM_HOME/bin" \
-		"${XDG_DATA_HOME:-$HOME/.local/share}/fnm/aliases/default/bin" \
+		"${XDG_DATA_HOME:-$HOME/.local/share}/vite-plus/bin" \
 		"$GOPATH/bin" \
 		"$HOME/.cargo/bin" \
 		"$HOME/.local/bin" \

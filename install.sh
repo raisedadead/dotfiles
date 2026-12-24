@@ -95,7 +95,7 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 
 info "Installing core tools..."
-for tool in chezmoi git fnm; do
+for tool in chezmoi git; do
 	if check_cmd "$tool"; then
 		ok "$tool is installed."
 	else
@@ -103,6 +103,13 @@ for tool in chezmoi git fnm; do
 		brew install "$tool"
 	fi
 done
+if check_cmd vp; then
+	ok "vp is installed."
+else
+	info "Installing vp..."
+	brew tap voidzero-dev/vite-plus https://github.com/voidzero-dev/vite-plus
+	brew install voidzero-dev/vite-plus/vp
+fi
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3. 1Password SSH agent
@@ -190,16 +197,13 @@ ok "Dotfiles applied."
 # 6. Node
 # ─────────────────────────────────────────────────────────────────────────────
 
-info "Setting up Node with fnm..."
-if [[ "$(fnm list)" == *' default'* ]]; then
-	ok "fnm default Node is set."
-else
-	lts="$(fnm ls-remote --lts --latest | awk '{print $1}')"
-	fnm install "$lts"
-	fnm default "$lts"
-	ok "Node $lts installed and set as the fnm default."
-fi
-eval "$(fnm env --shell bash)"
+info "Setting up Node with Vite+..."
+export VP_SELF_SETUP_NO_MODIFY_PATH=1
+vp env on
+vp env setup
+. "$HOME/.config/vite-plus/env"
+node_version="$(node --version)"
+ok "Node $node_version is ready."
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 7. Packages
