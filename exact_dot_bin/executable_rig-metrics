@@ -15,6 +15,7 @@ const PROBE = /(?:^|[/-])(?:private[/-])?tmp(?:[/-]|$)|rigfx|probe/i;
 const HARNESS = ["String to replace not found", "File has been modified", "No changes to make", "Error: No such tool", "File does not exist", "File content", "Found ", "Cancelled", "InputValidationError", "Sibling tool call errored", "Error: File"];
 const RIG = ["This session is isolated", "This agent is isolated", "This Bash command contains", "This command requires approval", "The user doesn't want", "A variable in this command", "PreToolUse:", "TaskCreated hook", "Permission to use", "PermissionDenied"];
 const ERROR_TAG = "<tool_use_error>";
+const DENIALS = new Set(["permission-rule", "user-rejected", "automode-blocked", "automode-unavailable"]);
 
 type Row = Record<string, any>;
 type Week = { week: string; operatorMessages: number; corrections: number; toolResults: number; refusals: number };
@@ -109,7 +110,7 @@ function count(since: number, until: number): Week[] {
       const week = weekOf(at);
       for (const result of results) {
         week.toolResults += 1;
-        if (result.is_error && isRefusal(textOf(result.content).slice(0, RESULT_CHARS))) week.refusals += 1;
+        if (result.is_error && (DENIALS.has(row.toolDenialKind) || isRefusal(textOf(result.content).slice(0, RESULT_CHARS)))) week.refusals += 1;
       }
       if (results.length || side || probe || PROBE.test(String(row.cwd ?? "")) || !isOperator(row)) continue;
       const said = textOf(content).trim();

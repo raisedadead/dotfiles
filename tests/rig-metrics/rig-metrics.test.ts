@@ -93,6 +93,20 @@ test("a rig refusal counts, and a harness error or a passing result does not", (
   expect(total).toMatchObject({ toolResults: 12, refusals: 5, refusalsPer100: 41.7 });
 });
 
+test("a refused call inside a script counts, and a cancelled one does not", () => {
+  const denied = (text: string, toolDenialKind: string) => ({ ...result(text), toolDenialKind });
+  session([
+    denied("A search from the home folder or from / is blocked", "permission-rule"),
+    denied("The operator said no", "user-rejected"),
+    denied("This command requires approval", "permission-rule"),
+    denied("stopped", "cancelled"),
+    denied("stopped", "interrupted"),
+    result("exit 1: tests failed"),
+  ]);
+  const { total } = report("--until", UNTIL, "7");
+  expect(total).toMatchObject({ toolResults: 6, refusals: 3 });
+});
+
 test("the numbers come per ISO week, inside the window only", () => {
   session([
     result("This command requires approval", true, "2026-11-02T10:00:00.000Z"),
