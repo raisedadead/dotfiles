@@ -282,7 +282,7 @@ If `CORE.md` or `GIT.md` is absent from `dot_claude/shared/`, chezmoi ignores al
 
 ## ego lite
 
-ego lite is the default browser of Claude Code and Oh My Pi. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command.
+ego lite is the default browser of Claude Code and Oh My Pi. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command, as the last choice and only after the operator approves the steps ("Command line first" in `CORE.md`). No guard enforces this rule.
 
 The app writes these items when it starts, and it has no setting to stop this ([citrolabs/ego-lite#428](https://github.com/citrolabs/ego-lite/issues/428)). It replaces other content at the skill paths, so do not put your own skill there. The source does not hold these items.
 
