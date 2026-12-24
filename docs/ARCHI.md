@@ -216,7 +216,7 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 
 `dot_config/worktrunk/private_config.toml` keeps the worktree after a merge and excludes `.scratchpad/` from `wt step copy-ignored`.
 
-`~/.claude/hooks/rtk-rewrite` is the only RTK command writer. In the permission mode `auto` it writes nothing, because auto mode can deny a call that a hook rewrote. `git`, `rg` and `grep` are excluded from the rewrite. For `git`, the reason is that the worktree check refuses a rewritten command (rtk-ai/rtk#3864).
+`~/.claude/hooks/rtk-rewrite` is the only RTK command writer. In the permission mode `auto` it writes nothing, because auto mode can deny a call that a hook rewrote. It also writes nothing for a call that a Code Mode script makes, because the script needs the full output. `git`, `rg` and `grep` are excluded from the rewrite. For `git`, the reason is that the worktree check refuses a rewritten command (rtk-ai/rtk#3864).
 
 ### Plugins and MCP
 

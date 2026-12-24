@@ -368,13 +368,13 @@ rtk hook check 'ls -la'; rtk hook check 'git status'
 
 Expected: `rtk ls -la`, then `No rewrite for: git status`.
 
-The hook `~/.claude/hooks/rtk-rewrite` writes nothing in the permission mode `auto`:
+The hook `~/.claude/hooks/rtk-rewrite` writes nothing in the permission mode `auto`, and nothing for a call from a Code Mode script:
 
 ```sh
 bun ~/.dotfiles/dot_claude/mods/rig/check-launcher.ts ~/.claude/hooks/rtk-rewrite
 ```
 
-Expected: `LAUNCHER: OK 3 rows`. A `FAIL` line names the row: `auto` mode must write nothing, and each other mode must rewrite `ls -la`.
+Expected: `LAUNCHER: OK 6 rows`. A `FAIL` line names the row that is wrong.
 
 ### M12
 
