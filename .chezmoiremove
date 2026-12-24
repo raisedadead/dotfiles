@@ -34,6 +34,7 @@
 .config/rex/handoff.lua
 .config/rex/bin/rex-handoff
 .config/linode-cli
+.omp/agent/extensions/rex/tabs.ts
 .pi/agent/APPEND_SYSTEM.md
 .pi/agent/agents
 .pi/agent/rules

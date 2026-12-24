@@ -105,6 +105,8 @@ Do the isolated install of [O5](MAINTENANCE.md#o5-omp-rex-integration) first. Th
 
 To load the files, start a new main OMP session, or restart OMP as above. `/rex help` lists the controls.
 
+The extension names the OMP session, not the Rex tab or the Rex session. `/rex pin <work label>` names the session after that work, and `/rex unpin` gives back the name from the topic or the start time. A name that you typed stays. "Session names" in [dot_omp/RIG.md](../dot_omp/RIG.md) (private) holds the rules.
+
 A handoff needs `omp-run` from [rex.zsh](../dot_config/exact_zsh/rex.zsh). It exists only in a new Rex shell outside tmux, with `/opt/homebrew/bin/bun` and the deployed `receipt.ts`.
 
 A command run through `omp-run` does not get `BUN_*`, `JSC_*`, `DYLD_*`, `LD_*`, `SSLKEYLOGFILE`, or the `NODE_*` variables that `rex.zsh` unsets. It gets `DO_NOT_TRACK=1`. To set one for the command, use `omp-run -- env NAME=value command`.

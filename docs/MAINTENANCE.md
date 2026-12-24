@@ -158,7 +158,7 @@ cd dot_omp && env -i HOME="$HOME" PATH="$PATH" bun --no-env-file --config=/dev/n
 
 Expected: Exit 0.
 
-Before a deploy, copy the source files, the parent `.chezmoiignore` and the private OMP manifest into an isolated chezmoi source. Use an empty home, config, state and cache, and exclude scripts. Apply `.omp` and each folder below it, down to `.omp/agent/extensions/rex/`, with `--recursive=false`. Then apply the files. The seven files match the source with mode `0600`, in a folder with mode `0700` and no other file.
+Before a deploy, copy the source files, the parent `.chezmoiignore` and the private OMP manifest into an isolated chezmoi source. Use an empty home, config, state and cache, and exclude scripts. Apply `.omp` and each folder below it, down to `.omp/agent/extensions/rex/`, with `--recursive=false`. Then apply the files. The six files match the source with mode `0600`, in a folder with mode `0700` and no other file.
 
 For runtime evidence, use a disposable profile and a local Rex fixture. Check that only operator input starts a control, and check the target, the cancel, the watch limit of 30 minutes and a real receipt from a handoff. A replay does not prove that a live session uses these files: see [Rex in OMP](README.md#rex-in-omp).
 
