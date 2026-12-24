@@ -1,7 +1,26 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLAUDE_LOG, calls, cleanup, type Fixture, fixture, green, installs, json, MINE, marketplace, run, section, stub, version } from "./harness";
+import {
+  CLAUDE_LOG,
+  calls,
+  cleanup,
+  clonedMarket,
+  type Fixture,
+  fixture,
+  green,
+  installs,
+  json,
+  lsRemote,
+  MINE,
+  marketplace,
+  pinned,
+  run,
+  section,
+  seed,
+  stub,
+  version,
+} from "./harness";
 
 let fx: Fixture;
 
@@ -46,6 +65,9 @@ test("update fetches each marketplace once, updates each plugin in its scope, an
   const proj = join(fx.home, "proj");
   const nope = join(fx.home, "nope");
   mkdirSync(proj);
+  const [m1, m2] = ["m1", "m2"].map((market) => clonedMarket(fx.home, market, []).pin);
+  pinned(fx.home, { m1, m2 }, { m1: seed(m1), m2: seed(m2) });
+  lsRemote(fx, "exit 128");
   installs(fx, {
     "a@m1": [{ installPath: version(fx, "m1", "a", "1.0.0"), version: "1.0.0" }],
     "c@m1": [{ installPath: version(fx, "m1", "c", "1.0.0"), version: "1.0.0" }],
@@ -60,7 +82,7 @@ esac`);
 
   const r = run(fx, "all");
 
-  expect(r.code).toBe(0);
+  expect(r.code).toBe(1);
   expect(section(r.out, "UPDATE", "FORCE")).toBe(
     [
       "UPDATE",
@@ -70,20 +92,18 @@ esac`);
       "  plugin: a@m1 (was 1.0.0)",
       "    updated from 1.0.0 to 1.1.0 at user scope",
       "    updated from x  plugin: c@m1 (was 1.0.0)",
-      "  plugin: b@m2 (was 1.0.0)",
       "  plugin: d@m1 (was 1.0.0)",
       "  plugin: e@m1 (was 1.0.0)",
       "",
     ].join("\n"),
   );
-  expect(r.err).toBe("");
+  expect(r.err).toBe("REFUSING m2: its marketplace update failed\n");
   expect(calls(fx)).toEqual([
     `${fx.home}|plugin marketplace update ${MINE}`,
     `${fx.home}|plugin marketplace update m1`,
     `${fx.home}|plugin marketplace update m2`,
     `${fx.home}|plugin update a@m1 --scope user`,
     `${fx.home}|plugin update c@m1 --scope user`,
-    `${fx.home}|plugin update b@m2 --scope user`,
     `${proj}|plugin update d@m1 --scope project`,
   ]);
 });
@@ -103,7 +123,7 @@ test("a drifted install is reinstalled and its enabled flag is put back as it wa
 
   const r = run(fx, "all");
 
-  expect(r.code).toBe(0);
+  expect(r.code).toBe(1);
   expect(r.err).toBe("");
   expect(section(r.out, "FORCE", "REPORT")).toBe(
     [
@@ -154,7 +174,7 @@ esac`);
 
   const r = run(fx, "all");
 
-  expect(r.code).toBe(0);
+  expect(r.code).toBe(1);
   expect(r.err).toBe("");
   expect(section(r.out, "FORCE", "REPORT")).toBe(
     [
@@ -183,6 +203,7 @@ test("a failed uninstall leaves the install untouched and tries no install", () 
 
   const r = run(fx, "all");
 
+  expect(r.code).toBe(1);
   expect(section(r.out, "FORCE", "REPORT")).toBe(
     ["FORCE", `  stale: x@${MINE} (${STALE})`, `    WARN uninstall failed, install untouched: x@${MINE}`, "  forced 0 reinstall(s), 0 rolled back, 0 left uninstalled", ""].join("\n"),
   );
@@ -208,6 +229,7 @@ test("force refuses an install it cannot place, scope, or snapshot whole", () =>
 
   const r = run(fx, "all");
 
+  expect(r.code).toBe(1);
   expect(section(r.out, "FORCE", "REPORT")).toBe(
     [
       "FORCE",
@@ -241,6 +263,7 @@ esac`);
 
   const r = run(fx, "all");
 
+  expect(r.code).toBe(1);
   const backups = [...r.out.matchAll(/The build is kept at (\S+)\/install/g)].map((m) => m[1]);
   expect(backups).toHaveLength(2);
   const [bx, by] = backups;
@@ -283,7 +306,7 @@ const interrupted = (uninstall: string) => {
 "plugin install "*) exit 1 ;;
 esac`);
   const r = run(fx, "all");
-  expect(r.code).toBe(0);
+  expect(r.code).toBe(1);
   expect(r.out).toContain(`    RESTORED x@${MINE}: the reinstall failed, the previous build is back in place\n`);
   expect(existsSync(join(fx.cache, MINE, "x", "1.0.0", "a.txt"))).toBe(true);
   expect(readdirSync(fx.tmp)).toEqual([]);

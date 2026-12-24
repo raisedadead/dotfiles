@@ -74,6 +74,56 @@ export const marketplace = ({ plugins }: Fixture, market: string, entries: unkno
   return root;
 };
 
+const REAL_GIT = Bun.which("git") ?? "/usr/bin/git";
+
+export const git = (home: string, cwd: string, ...args: string[]): string => {
+  const proc = Bun.spawnSync([REAL_GIT, "-c", "user.name=t", "-c", "user.email=t@t", "-C", cwd, ...args], { env: { PATH: process.env.PATH ?? "", HOME: home } });
+  if (proc.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${proc.stderr.toString()}`);
+  return proc.stdout.toString().trim();
+};
+
+export const lsRemote = ({ home, bin }: { home: string; bin: string }, body: string): void => {
+  writeFileSync(join(bin, "git"), `#!/usr/bin/env bash\nif [[ "$1" == ls-remote ]]; then\nprintf '%s|%s\\n' "$GIT_TERMINAL_PROMPT" "$*" >> "$HOME/ls-remote-calls"\n${body}\nexit\nfi\nexec ${REAL_GIT} "$@"\n`);
+  chmodSync(join(bin, "git"), 0o755);
+  writeFileSync(join(home, "ls-remote-calls"), "");
+};
+
+export const files = (dir: string, entries: Record<string, string>): void => {
+  for (const [name, body] of Object.entries(entries)) {
+    mkdirSync(resolve(dir, name, ".."), { recursive: true });
+    writeFileSync(join(dir, name), body);
+  }
+};
+
+export const commit = (home: string, repo: string, entries: Record<string, string>): string => {
+  files(repo, entries);
+  git(home, repo, "add", "-A", "-f");
+  git(home, repo, "commit", "-q", "--allow-empty", "-m", "c");
+  return git(home, repo, "rev-parse", "HEAD");
+};
+
+export type Clone = { upstream: string; clone: string; pin: string };
+
+export const clonedMarket = (home: string, market: string, plugins: unknown, entries: Record<string, string> = {}): Clone => {
+  const upstream = join(home, "upstream", market);
+  mkdirSync(upstream, { recursive: true });
+  git(home, upstream, "init", "-q", "-b", "main");
+  const pin = commit(home, upstream, { ".claude-plugin/marketplace.json": JSON.stringify({ name: market, plugins }), ...entries });
+  const clone = join(home, ".claude", "plugins", "marketplaces", market);
+  git(home, home, "clone", "-q", upstream, clone);
+  return { upstream, clone, pin };
+};
+
+export const REVIEWED = ".claude/skills/cmd-refresh-plugins/reviewed.json";
+
+export const pinned = (home: string, pins: Record<string, string>, records: Record<string, unknown> = {}): void => {
+  const markets = Object.entries(pins).map(([market, ref]) => [market, { source: { source: "github", repo: `x/${market}`, ref } }]);
+  json(join(home, ".claude", "settings.json"), { enabledPlugins: {}, extraKnownMarketplaces: Object.fromEntries(markets) });
+  json(join(home, REVIEWED), records);
+};
+
+export const seed = (sha: string) => ({ sha, date: "2026-12-24", by: "seed" });
+
 export const calls = ({ home }: Fixture): string[] => {
   try {
     return readFileSync(join(home, "claude-calls"), "utf8").split("\n").filter(Boolean);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SCRIPT } from "./harness";
+import { clonedMarket, lsRemote, pinned, SCRIPT, seed } from "./harness";
 
 let home: string;
 let bin: string;
@@ -75,7 +75,9 @@ const seedInstalls = () => {
       },
     }),
   );
-  writeFileSync(join(claudeDir, "settings.json"), JSON.stringify({ enabledPlugins: { "mine-plugin@raisedadead-plugins": true } }));
+  const { pin } = clonedMarket(home, "other-market", []);
+  pinned(home, { "other-market": pin }, { "other-market": seed(pin) });
+  lsRemote({ home, bin }, `printf '${pin}\\tHEAD\\n'`);
   const manifestDir = join(claudeDir, "plugins", "marketplaces", "raisedadead-plugins", ".claude-plugin");
   mkdirSync(manifestDir, { recursive: true });
   writeFileSync(

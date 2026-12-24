@@ -13,18 +13,28 @@ afterEach(() => {
   cleanup(fx);
 });
 
-const USAGE = `${basename(SCRIPT).replace(/^executable_/, "")} [all|mine|report]
+const USAGE = `${basename(SCRIPT).replace(/^executable_/, "")} [all|mine|report|review <marketplace>]
 
   all     (default) update every plugin, then report
   mine    update the raisedadead-plugins plugins only, then report
-  report  read-only: installed version, and whether the install still matches
-          what the marketplace ships
+  report  read-only: installed version, whether the install still matches what
+          the marketplace ships, and each pin that has newer commits upstream
+  review <marketplace>
+          fetch a pinned marketplace and print what a move of its pin to the
+          upstream head changes; it moves no pin and writes no record
 
 all and mine first fetch the raisedadead-plugins marketplace, then check that
 every CI run on the commit that clone now holds is completed with success. A
 gh error counts as not green. mine exits 1 before any plugin update unless it
 is green. all prints REFUSING, skips the raisedadead-plugins plugins, updates
 the rest, reports, then exits 1.
+
+all does the same with a pinned marketplace whose ref has no equal record in
+reviewed.json, with one that is neither pinned nor trusted, and with a plugin
+of a pinned marketplace that declares dependencies.
+
+all and mine exit 1 when an install differs from its source after the update,
+or could not be compared with it.
 
 Update = marketplace update + plugin update, then a forced reinstall of any
 install that drifted from its marketplace source.
