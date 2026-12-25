@@ -193,6 +193,8 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
+`dot_agents/` also links the skill `rig-copy` into `~/.agents/skills/`. It holds the rules for a text that a person must act on away from the chat, such as a reminder or an alert. Its source is `dot_claude/skills/rig-copy/`. Claude Code reads it from `~/.claude/skills`, and Oh My Pi and Pi read it through the link.
+
 A rule of how to work holds for the three agents. To add or change one:
 
 1. Write it once, in the shared page that all the agents that need it read. The list above says who reads each page: only `GIT.md`, `WORKSPACE.md` and the "Tenets" and "Words" of `CORE.md` reach Pi, and only `GIT.md` is copied into the page of the Oh My Pi helpers.
@@ -322,4 +324,4 @@ The app writes these items when it starts, and it has no setting to stop this ([
 | `dotfiles-privatize.sh <dir>` | Moves a source directory to a [private submodule](#private-submodules)         |
 | `pkill`, `pgrep`              | Refuse an option that follows the pattern                                      |
 
-The doctor runs at each new Claude Code session start, and the statusline shows the warning count. Outside this repository, it checks only the agent additions. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills` or `~/.agents/skills/rex` to a missing file. It detects an item after the write and does not block it.
+The doctor runs at each new Claude Code session start, and the statusline shows the warning count. Outside this repository, it checks only the agent additions. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills`, `~/.agents/skills/rex` or `~/.agents/skills/rig-copy` to a missing file. It detects an item after the write and does not block it.
