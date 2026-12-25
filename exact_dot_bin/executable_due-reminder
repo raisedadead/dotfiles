@@ -4,7 +4,14 @@ import { basename, dirname, join, resolve } from "node:path";
 
 const REMINDCTL = "/opt/homebrew/bin/remindctl";
 const LIST = "Reminders";
-const MARKER = "[due-reminder]";
+const OLD_MARKER = "[due-reminder]";
+const SOURCE = "From your Mac's 9:00 check";
+const SOURCE_LINE = /^From your Mac's 9:00 check(?: · (.+?) (checks )?(O\d+(?:, O\d+)*))?$/;
+const URL_MIRROR = "remindctl URL (managed): ";
+const FIX = "fix";
+const WHY_LINE = /^\s*(?:[-*]\s+)?Why:(.*)$/;
+const WHY_LENGTH = 120;
+const DAY = 86_400_000;
 const MAX_DEPTH = 4;
 const CHECK_TIMEOUT = 300_000;
 const ALERT = 'display notification "See ~/Library/Logs/local.due-reminder.log" with title "Open work reminder failed"';
@@ -12,18 +19,42 @@ const CHECK_LINE = /^\s*(?:[-*]\s+)?Check:(.*)$/;
 const SKIP = new Set(["node_modules", "_archive", ".git", ".scratchpad"]);
 const LATER = /^\s*[-*]\s*O\d+\s+later\b/;
 const DATED = /·\s*until\b|\buntil\s+\d{4}-\d{1,2}-\d{1,2}/;
-const ITEM = /^- O(\d+) later [AH] (.+?) · until (\d{4}-\d{2}-\d{2})\s*$/;
+const ITEM = /^- O(\d+) later ([AH]) (.+?) · until (\d{4}-\d{2}-\d{2})\s*$/;
 const ALLOWED = /^rig-metrics(?: ([1-9]|[1-5][0-9]|60))?$/;
 
 type Result = { code: number; out: string; err: string };
 
-type Deps = { now: Date; home: string; remind: (args: string[]) => Result; alert: () => Result; print: (line: string) => void };
+type Deps = {
+  now: Date;
+  home: string;
+  remind: (args: string[]) => Result;
+  ds: (root: string, args: string[]) => Result;
+  alert: () => Result;
+  print: (line: string) => void;
+};
 
-type Item = { id: string; title: string; since: string };
+type Item = { id: string; who: "A" | "H"; title: string; since: string };
 
 type Due = { items: Item[]; unparsed: number[] };
 
-type Shown = { id: string; listName: string; isCompleted: boolean; notes?: string };
+type Project = { name: string; folder: string; path: string; text: string; items: Item[]; clean: boolean };
+
+type Shown = { id: string; title: string; listName: string; isCompleted: boolean; completionDate?: string; notes?: string; url?: string };
+
+type Own = Shown & { key?: string; project?: string; ids: string[] };
+
+type Wanted = { key: string; title: string; notes: string; ids: string[]; url?: string };
+
+type Failure = { kind: keyof typeof FAILURES; note: string };
+
+const FAILURES = {
+  unread: ["list not read", "lists not read"],
+  unparsed: ["line not understood", "lines not understood"],
+  check: ["check failed", "checks failed"],
+  tick: ["tick not saved", "ticks not saved"],
+  undated: ["ticked reminder has no date", "ticked reminders have no date"],
+  call: ["Reminders change failed", "Reminders changes failed"],
+};
 
 const two = (n: number): string => String(n).padStart(2, "0");
 const dayOf = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
@@ -50,16 +81,16 @@ export function dueItems(text: string, today: string): Due {
   text.split("\n").forEach((line, index) => {
     if (!LATER.test(line) || !DATED.test(line)) return;
 
-    const [, number, title, since] = ITEM.exec(line) ?? [];
+    const [, number, who, title, since] = ITEM.exec(line) ?? [];
 
     if (!since || !isDate(since)) unparsed.push(index + 1);
-    else if (since <= today) items.push({ id: `O${number}`, title, since });
+    else if (since <= today) items.push({ id: `O${number}`, who: who === "H" ? "H" : "A", title, since });
   });
 
   return { items, unparsed };
 }
 
-export function checksFor(text: string, id: string): string[] {
+function matches(text: string, id: string, pattern: RegExp): string[] {
   const found: string[] = [];
   let notes = false;
   let mine = false;
@@ -70,14 +101,22 @@ export function checksFor(text: string, id: string): string[] {
       mine = false;
     } else if (line.startsWith("### ")) mine = notes && line.slice(4).trim().split(/\s+/)[0] === id;
     else {
-      const command = mine ? CHECK_LINE.exec(line)?.[1] : undefined;
+      const value = mine ? pattern.exec(line)?.[1] : undefined;
 
-      if (command !== undefined) found.push(command.trim());
+      if (value !== undefined) found.push(value.trim());
     }
   }
 
   return found;
 }
+
+export const checksFor = (text: string, id: string): string[] => matches(text, id, CHECK_LINE);
+
+const whyFor = (text: string, id: string): string => (matches(text, id, WHY_LINE)[0] ?? "").slice(0, WHY_LENGTH).trimEnd();
+
+const encode = (text: string): string => encodeURIComponent(text).replace(/[()'!*]/g, one => `%${one.charCodeAt(0).toString(16).toUpperCase()}`);
+
+export const claudeLink = (folder: string, text: string): string => `claude-cli://open?cwd=${encode(folder)}&q=${encode(text)}`;
 
 function findFiles(root: string) {
   const files: { path: string; text: string }[] = [];
@@ -122,15 +161,15 @@ function runCheck(days: string | undefined, home: string): Result {
 }
 
 function check(commands: string[], file: string, home: string, save: boolean) {
-  const notes: string[] = [];
   const output: string[] = [];
   let failed = false;
+  let refused = false;
 
   for (const command of commands) {
     const match = ALLOWED.exec(command);
 
     if (!match) {
-      notes.push("check not allowed");
+      refused = true;
       continue;
     }
 
@@ -143,59 +182,116 @@ function check(commands: string[], file: string, home: string, save: boolean) {
     }
   }
 
-  if (!output.length) return { notes, failed };
+  let failure = failed ? `check failed: ${file}` : undefined;
 
-  try {
-    if (save) {
+  if (output.length && save) {
+    try {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, output.join(""));
+    } catch {
+      failure = `check failed: could not save ${file}`;
     }
-
-    notes.push(`${failed ? "check failed" : "check"}: ${file}`);
-  } catch {
-    failed = true;
-    notes.push(`check failed: could not save ${file}`);
   }
 
-  return { notes, failed };
+  return { failure, refused };
 }
 
-function collect(roots: string[], home: string, today: string, save: boolean) {
-  const lines: string[] = [];
-  const problems: string[] = [];
-  let failedChecks = 0;
+function collect(roots: string[], today: string) {
+  const projects: Project[] = [];
+  const failures: Failure[] = [];
 
   for (const root of roots) {
     const { files, unread } = findFiles(root);
-    problems.push(...unread.map(path => `not read: ${path}`));
+    failures.push(...unread.map(path => ({ kind: "unread" as const, note: `not read: ${path}` })));
 
     for (const { path, text } of files) {
       const { items, unparsed } = dueItems(text, today);
-      const project = basename(dirname(dirname(path)));
-      problems.push(...unparsed.map(line => `not parsed: ${path} line ${line}`));
-
-      for (const item of items) {
-        const file = join(dirname(path), "checks", `${item.id}-${today}.txt`);
-        const result = check(checksFor(text, item.id), file, home, save);
-
-        if (result.failed) failedChecks += 1;
-
-        lines.push([`${project} ${item.id} ${item.title} (since ${item.since})`, ...result.notes].join(" · "));
-      }
+      const folder = dirname(dirname(path));
+      failures.push(...unparsed.map(line => ({ kind: "unparsed" as const, note: `not parsed: ${path} line ${line}` })));
+      projects.push({ name: basename(folder).replace(/^\./, ""), folder, path, text, items, clean: !unparsed.length });
     }
   }
 
-  return { lines, problems, failedChecks };
+  return { projects, failures };
 }
 
-function ownOpen(remind: Deps["remind"]): Shown[] {
-  const shown = remind(["show", "open", "--list", LIST, "--json", "--no-input"]);
+function identify(one: Shown): Own | undefined {
+  if (one.listName !== LIST) return undefined;
+
+  const lines = one.notes?.split(/\r?\n/) ?? [];
+  const source = lines.map(line => SOURCE_LINE.exec(line)).findLast(found => found !== null);
+
+  if (!source) return lines.includes(OLD_MARKER) ? { ...one, ids: [] } : undefined;
+
+  const [, project, checks, list] = source;
+
+  if (!project) return { ...one, key: FIX, ids: [] };
+
+  const ids = list.split(", ");
+
+  return { ...one, key: checks ? `A ${project}` : `H ${project} ${ids[0]}`, project, ids };
+}
+
+function ownReminders(remind: Deps["remind"]): Own[] {
+  const shown = remind(["show", "all", "--list", LIST, "--json", "--no-input"]);
 
   if (shown.code !== 0) throw new Error(shown.err.trim() || `exit ${shown.code}`);
 
   const all: Shown[] = JSON.parse(shown.out);
 
-  return all.filter(one => one.listName === LIST && !one.isCompleted && one.notes?.split(/\r?\n/).includes(MARKER));
+  return all.flatMap(one => identify(one) ?? []);
+}
+
+const bare = (notes: string): string =>
+  notes
+    .split(/\r?\n/)
+    .filter(line => !line.startsWith(URL_MIRROR))
+    .join("\n")
+    .trimEnd();
+
+const sameIds = (one: string[], other: string[]): boolean => [...one].sort().join() === [...other].sort().join();
+
+const late = (since: string, today: string): string => {
+  const days = Math.round((Date.parse(today) - Date.parse(since)) / DAY);
+
+  return days ? `${days} day${days > 1 ? "s" : ""} late` : "Due today";
+};
+
+function reminderFor(project: Project, items: Item[], today: string): Wanted {
+  const ids = items.map(item => item.id);
+  const [first] = items;
+
+  if (first.who === "H") {
+    const why = whyFor(project.text, first.id);
+
+    return {
+      key: `H ${project.name} ${first.id}`,
+      title: first.title,
+      notes: [late(first.since, today), ...(why ? [why] : []), `${SOURCE} · ${project.name} ${first.id}`].join("\n"),
+      ids,
+      url: claudeLink(project.folder, `Help me finish ${first.id}`),
+    };
+  }
+
+  const oldest = items.map(item => item.since).sort()[0];
+
+  return {
+    key: `A ${project.name}`,
+    title: `Start Claude on ${project.name}: ${items.length} check${items.length > 1 ? "s" : ""} due`,
+    notes: [late(oldest, today), ...items.map(item => item.title), `${SOURCE} · ${project.name} checks ${ids.join(", ")}`].join("\n"),
+    ids,
+    url: claudeLink(project.folder, `Do the due checks ${ids.join(", ")}`),
+  };
+}
+
+function failureReminder(failures: Failure[]): Wanted {
+  const what = Object.entries(FAILURES).flatMap(([kind, [one, many]]) => {
+    const count = failures.filter(failure => failure.kind === kind).length;
+
+    return count ? [`${count} ${count > 1 ? many : one}`] : [];
+  });
+
+  return { key: FIX, title: `Fix the 9:00 check: ${what.join(", ")}`, notes: [...failures.map(failure => failure.note), SOURCE].join("\n"), ids: [] };
 }
 
 function parse(argv: string[], home: string) {
@@ -211,11 +307,9 @@ function parse(argv: string[], home: string) {
   return { dry, roots: roots.length ? roots : [join(home, ".dotfiles"), join(home, "DEV")] };
 }
 
-const counted = (n: number, what: string): string => `${n} ${what}${n > 1 ? "s" : ""} failed`;
-
-function spawn(argv: string[]): Result {
+function spawn(argv: string[], env?: Record<string, string | undefined>): Result {
   try {
-    const proc = Bun.spawnSync(argv, { stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+    const proc = Bun.spawnSync(argv, { env, stdout: "pipe", stderr: "pipe", timeout: 60_000 });
     const out = proc.stdout.toString();
 
     return { code: proc.exitCode ?? 1, out, err: proc.stderr.toString() || out };
@@ -226,7 +320,15 @@ function spawn(argv: string[]): Result {
 
 export const notify = (): Result => spawn(["/usr/bin/osascript", "-e", ALERT]);
 
-export function main(argv: string[], { now, home, remind, alert, print }: Deps): number {
+export const dsRunner =
+  (home: string): Deps["ds"] =>
+  (root, args) => {
+    const PATH = [join(home, ".local/share/vite-plus/bin"), "/opt/homebrew/bin", process.env.PATH ?? "/usr/bin:/bin"].join(":");
+
+    return spawn([join(home, ".bin/ds"), ...args], { ...process.env, HOME: home, DS_ROOT: root, PATH });
+  };
+
+export function main(argv: string[], { now, home, remind, ds, alert, print }: Deps): number {
   const options = parse(argv, home);
 
   if (!options) {
@@ -235,7 +337,8 @@ export function main(argv: string[], { now, home, remind, alert, print }: Deps):
     return 64;
   }
 
-  const { lines, problems, failedChecks } = collect(options.roots, home, dayOf(now), !options.dry);
+  const today = dayOf(now);
+  const { projects, failures } = collect(options.roots, today);
 
   const raise = (): void => {
     if (options.dry) return;
@@ -245,12 +348,13 @@ export function main(argv: string[], { now, home, remind, alert, print }: Deps):
     if (result.code !== 0) print(`notification failed: ${result.err.trim() || `exit ${result.code}`}`);
   };
 
-  let own: Shown[];
+  let own: Own[];
 
   try {
-    own = ownOpen(remind);
+    own = ownReminders(remind);
   } catch (error) {
-    [...lines, ...problems].forEach(line => print(line));
+    for (const { name, items } of projects) items.forEach(item => print(`due: ${name} ${item.id} ${item.title}`));
+    failures.forEach(failure => print(failure.note));
     print(`remindctl show failed: ${error instanceof Error ? error.message : String(error)}`);
     raise();
 
@@ -259,47 +363,150 @@ export function main(argv: string[], { now, home, remind, alert, print }: Deps):
 
   let failedCalls = 0;
 
-  const write = (args: string[]): void => {
-    if (options.dry) return print(`would run: remindctl ${args[0]} ${args[0] === "add" ? "" : args[1]}`.trimEnd());
+  const call = (args: string[]): void => {
+    if (options.dry) return;
 
     const result = remind([...args, "--json", "--no-input"]);
 
     if (result.code === 0) return;
 
     failedCalls += 1;
-    print(`remindctl ${args[0]} failed: ${result.err.trim() || `exit ${result.code}`}`);
+    const note = `remindctl ${args[0]} failed: ${result.err.trim() || `exit ${result.code}`}`;
+    failures.push({ kind: "call", note });
+    print(note);
   };
 
-  const wanted = lines.length > 0 || problems.length > 0 || failedChecks > 0;
-  const [keep, ...extra] = own;
+  const would = options.dry ? "would " : "";
 
-  for (const one of wanted ? extra : own) write(["complete", one.id]);
+  const remove = (one: Own): void => {
+    print(`${would}delete: ${one.title}`);
+    call(["delete", one.id, "--force"]);
+  };
 
-  if (!wanted) print("nothing due");
-  else {
-    const failures = [
-      problems.length ? `${problems.length} not read` : "",
-      failedChecks ? counted(failedChecks, "check") : "",
-      failedCalls ? counted(failedCalls, "remindctl call") : "",
-    ].filter(Boolean);
+  const put = (wanted: Wanted, kept: Own | undefined): void => {
+    const fresh = !kept || !sameIds(kept.ids, wanted.ids);
+    const changed = !kept || kept.title !== wanted.title || bare(kept.notes ?? "") !== wanted.notes || (kept.url ?? "") !== (wanted.url ?? "");
 
-    const title = failures.length ? `FAILED: open work, ${lines.length} due` : `Open work: ${lines.length} due`;
-    const notes = [...(failures.length ? [`FAILED: ${failures.join(", ")}`] : []), ...lines, ...problems, MARKER].join("\n");
+    if (!fresh && !changed) return;
+
     const due = dueAt(now);
-    const fields = ["--title", title, "--due", due, "--alarm", due, "--notes", notes];
+    const fields = ["--title", wanted.title, "--notes", wanted.notes, ...(wanted.url ? ["--url", wanted.url] : []), ...(fresh ? ["--due", due, "--alarm", due] : [])];
 
-    print(`${title}, due ${due}`);
-    print(notes);
-    write(keep ? ["edit", keep.id, ...fields] : ["add", "--list", LIST, ...fields]);
+    print(`${would}${kept ? "edit" : "add"}: ${wanted.title}${fresh ? `, due ${due}` : ""}`);
+    wanted.notes.split("\n").forEach(line => print(`  ${line}`));
+    if (wanted.url) print(`  ${wanted.url}`);
+    call(kept ? ["edit", kept.id, ...fields] : ["add", "--list", LIST, ...fields]);
+  };
+
+  const clean = new Set(projects.map(project => project.name));
+
+  for (const project of projects) if (!project.clean) clean.delete(project.name);
+
+  const held = new Set<Item>();
+  const saved = new Set<Item>();
+
+  for (const one of own.filter(each => each.isCompleted && each.key)) {
+    const at = new Date(one.completionDate ?? "");
+
+    if (Number.isNaN(at.getTime())) {
+      failures.push({ kind: "undated", note: `ticked with no date: ${one.title}` });
+      continue;
+    }
+
+    if (one.key === FIX) {
+      remove(one);
+      continue;
+    }
+
+    const day = dayOf(at);
+    const mine = projects.filter(project => project.name === one.project);
+    const ticked = mine.flatMap(project => project.items.filter(item => one.ids.includes(item.id) && item.since <= day).map(item => ({ project, item })));
+    ticked.forEach(({ item }) => held.add(item));
+
+    if (!one.project || !clean.has(one.project)) continue;
+
+    let retry = false;
+
+    for (const { project, item } of ticked.filter(each => !saved.has(each.item))) {
+      const args = ["set", item.id, "next", `ticked in Reminders ${day}: check it, then close it${item.who === "H" ? "; was H" : ""}`, "--who", "A"];
+
+      if (options.dry) {
+        print(`would run: ds ${args.join(" ")} (DS_ROOT=${project.folder})`);
+        continue;
+      }
+
+      const result = ds(project.folder, args);
+
+      if (result.code === 0) saved.add(item);
+      else {
+        retry = true;
+        const note = `tick not saved: ${item.id} in ${project.path}: ${result.err.trim().split("\n")[0] || `exit ${result.code}`}`;
+        failures.push({ kind: "tick", note });
+        print(note);
+      }
+    }
+
+    if (!retry) remove(one);
   }
+
+  const wanted: Wanted[] = [];
+  const checksDue: Wanted[] = [];
+
+  for (const project of projects) {
+    const items = project.items.filter(item => !held.has(item));
+
+    for (const item of items) {
+      const file = join(dirname(project.path), "checks", `${item.id}-${today}.txt`);
+      const { failure, refused } = check(checksFor(project.text, item.id), file, home, !options.dry);
+
+      if (refused) print(`check not allowed: ${project.name} ${item.id}`);
+      if (failure) failures.push({ kind: "check", note: failure });
+    }
+
+    wanted.push(...items.filter(item => item.who === "H").map(item => reminderFor(project, [item], today)));
+
+    const work = items.filter(item => item.who === "A");
+
+    if (work.length) checksDue.push(reminderFor(project, work, today));
+  }
+
+  wanted.push(...checksDue);
+
+  const open = own.filter(one => !one.isCompleted);
+  const kept = new Map<string, Own>();
+
+  for (const { key, ids } of wanted) {
+    const same = open.filter(one => one.key === key);
+    const match = same.find(one => sameIds(one.ids, ids)) ?? same[0];
+
+    if (match) kept.set(key, match);
+  }
+
+  const stays = new Set(kept.values());
+
+  for (const one of open) {
+    if (one.key === FIX || stays.has(one)) continue;
+    if (!one.key || (one.project && clean.has(one.project))) remove(one);
+  }
+
+  for (const one of wanted) put(one, kept.get(one.key));
+
+  if (!wanted.length) print("nothing due");
+
+  const [fix, ...spare] = open.filter(one => one.key === FIX);
+  spare.forEach(remove);
+
+  if (failures.length) put(failureReminder(failures), fix);
+  else if (fix) remove(fix);
 
   if (failedCalls) raise();
 
-  return problems.length || failedChecks || failedCalls ? 1 : 0;
+  return failures.length ? 1 : 0;
 }
 
 if (import.meta.main) {
+  const home = process.env.HOME ?? "";
   const remind = (args: string[]): Result => spawn([REMINDCTL, ...args]);
 
-  process.exit(main(process.argv.slice(2), { now: new Date(), home: process.env.HOME ?? "", remind, alert: notify, print: line => console.log(line) }));
+  process.exit(main(process.argv.slice(2), { now: new Date(), home, remind, ds: dsRunner(home), alert: notify, print: line => console.log(line) }));
 }

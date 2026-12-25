@@ -237,16 +237,23 @@ The `cards` object counts the lines of `~/.local/state/jev/asks.jsonl` with the 
 
 ### Due reminder
 
-[due-reminder](../exact_dot_bin/executable_due-reminder) `[--dry-run] [--root <dir>]...` keeps one open reminder in the list `Reminders` for the dated open-work lines that are due. The launchd job [local.due-reminder](../Library/LaunchAgents/local.due-reminder.plist.tmpl) runs it at 09:00 and writes `~/Library/Logs/local.due-reminder.log`.
+[due-reminder](../exact_dot_bin/executable_due-reminder) `[--dry-run] [--root <dir>]...` keeps reminders in the list `Reminders` for the dated open-work lines that are due. The launchd job [local.due-reminder](../Library/LaunchAgents/local.due-reminder.plist.tmpl) runs it at 09:00 and writes `~/Library/Logs/local.due-reminder.log`.
 
-- It reads each `.scratchpad/OPEN-WORK.md` under `~/.dotfiles` and `~/DEV`, to a depth of four folders. It does not change these files.
+- It reads each `.scratchpad/OPEN-WORK.md` under `~/.dotfiles` and `~/DEV`, to a depth of four folders. The script does not write these files. After a tick, `ds` changes one line.
 - A line is due when it has the form `- O<N> later <A|H> <title> · until <YYYY-MM-DD>` and the date is today or earlier.
+- Each due `H` line has its own reminder. Its title is the title of the line.
+- The due `A` lines of a project share one reminder, `Start Claude on <project>: <n> checks due`. The project name is the folder name without a leading dot.
+- The notes say how late the work is. For an `H` line, they then give the first `Why:` text under `### O<N>`, at most 120 characters. For a project, they give the title of each line. The last line is the source: `From your Mac's 9:00 check · <project> <ID>`, or `From your Mac's 9:00 check · <project> checks <ID>, <ID>`. The script finds its own reminders by this line.
+- The link of a reminder is a `claude-cli://` URL. It opens Claude Code in the project, with a short request typed and not sent. `remindctl` also shows it as the last line of the notes.
+- A tick means that you handled the work. At the next run, each line of that reminder that is still `later` and due gets `ds set <ID> next "ticked in Reminders <date>: check it, then close it" --who A`. Then the script deletes the reminder. A tick before the date of the line does not count. If `ds` fails, the ticked reminder stays and the next run tries again.
+- The script never completes a reminder. It deletes its own reminders that are not necessary, only for a project that it read with no problem.
 - A line `Check: <command>` under `### O<N>` in `## Notes` names a check. The line can have a list marker or an indent. The only allowed command is `rig-metrics`, with an optional number of days from 1 to 60. The script saves the output in `.scratchpad/checks/`.
-- The reminder is due at 09:30, or in 5 minutes after that time. The script finds its own reminder by a line of the notes that is `[due-reminder]`.
-- Exit 1 means that a read, a check or a `remindctl` call failed. The title of the reminder then starts with `FAILED:`.
-- If a `remindctl` call fails, a macOS notification also tells you to read the log. Exit 64 means a wrong argument.
+- A new reminder, or one with other IDs, is due at 09:30, or in 5 minutes after that time. With the same IDs, the due time and the alarm do not change.
+- Exit 1 means that a list, a line, a check, a tick or a `remindctl` call failed. A reminder `Fix the 9:00 check: <what failed>` then gives the paths. The script deletes it when nothing fails.
+- If the script cannot read the reminders, it writes nothing. If a `remindctl` call fails, a macOS notification also tells you to read the log. Exit 64 means a wrong argument.
+- `--dry-run` writes nothing, and prints each change that a run would make.
 
-The script needs `/opt/homebrew/bin/remindctl` and access to Reminders. To start the job after the first apply, run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.due-reminder.plist`. Check: `bun test ./tests/due-reminder`.
+The script needs `/opt/homebrew/bin/remindctl`, access to Reminders, `~/.bin/ds` and the dossier plugin. To start the job after the first apply, run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.due-reminder.plist`. Check: `bun test ./tests/due-reminder`.
 
 ### Job scripts
 
