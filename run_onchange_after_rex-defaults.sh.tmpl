@@ -34,6 +34,7 @@ hex=$(jq -cj --slurpfile app "$tmp/app.json" \
 w Workspace.animationStyle -string snappy
 w Workspace.appIconVisibility -string menuBarOnly
 w Workspace.appearance -string dark
+w Workspace.balancesSplitsOnCreation -bool false
 w Workspace.darkThemeID -string "{{ (index ($themes | fromJson) 0).id }}"
 w Workspace.focusFollowsMouse -bool true
 w Workspace.lightThemeID -string merino-light
