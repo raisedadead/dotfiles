@@ -48,6 +48,7 @@
 {{ $claude := and $darwin (stat (joinPath $src "dot_claude/CLAUDE.md")) -}}
 {{ $omp := and $darwin $policy (stat (joinPath $src "dot_omp/private_agent/.config.managed.yml")) -}}
 
+{{ $pi := and $darwin $policy (stat (joinPath $src "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath $src "dot_claude/shared/CORE.md")) -}}
 {{ $emil := dict
      "url" "https://github.com/emilkowalski/skills/archive/82d613b20ae1ef6e8c1951232d8f8edabf784f95.tar.gz"
      "sha256" "9e6f8e40cf6bbe99b995119d75e63bacdf2c2b93c513d861a37e6562aad236d8" -}}
@@ -55,6 +56,9 @@
      "url" "https://github.com/GoogleChrome/modern-web-guidance/archive/64a6d708f5a43f2cd3fde5d4d7db3905ba1bdf65.tar.gz"
      "sha256" "defa0ff7694cf49ff9fd4c0f2bf430dfee04ed673c1426138e38ae8217e1bab8" -}}
 
+{{ $taste := dict
+     "url" "https://github.com/Leonxlnx/taste-skill/archive/bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb.tar.gz"
+     "sha256" "fb58ff3c84739e8438184e15917023d93fe3a87eb3eeb98a003f8b3bb79d5411" -}}
 {{ $externals := dict -}}
 {{ if $claude -}}
 {{ $_ := set $externals ".claude/skills/chrome-extensions" (dict "from" $mwg "dir" "skills/chrome-extensions") -}}
@@ -66,6 +70,9 @@
 {{ end -}}
 {{ end -}}
 
+{{ if or $omp $pi -}}
+{{ $_ := set $externals ".local/share/taste-skill/skills" (dict "from" $taste "dir" "skills") -}}
+{{ end -}}
 {{ range $path, $external := $externals -}}
 ["{{ $path }}"]
     type = "archive"

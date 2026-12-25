@@ -304,10 +304,13 @@ The skills of other authors that the agents read are [externals](../.chezmoiexte
 | Source                                                                                  | What lands                                        | Who reads it                                               |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------- |
 | [emilkowalski/skills](https://github.com/emilkowalski/skills)                           | The design skills                                 | Oh My Pi. Claude Code has the plugin `emil`                |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill)                         | `skills`, in `~/.local/share/taste-skill`         | Oh My Pi and Pi. Claude Code has the plugin `taste-skill`  |
 | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | `chrome-extensions`, in `~/.claude/skills`        | Claude Code, and Oh My Pi through links                    |
 | The same repository                                                                     | `guides`, in `~/.local/share/modern-web-guidance` | Claude Code and Oh My Pi, through our skill `web-guidance` |
 
 Our skill `web-guidance` is in `dot_claude/skills/web-guidance/`. The `SKILL.md` of Google for `modern-web-guidance` goes to no agent, because it runs `npx` and sends data to Google. `dot_omp` holds the links of Oh My Pi.
+
+Oh My Pi and Pi read the two taste skills, `design-taste-frontend` and `taste-copywriting`, from the download folder itself. A setting names the folder: `skills.customDirectories` in Oh My Pi, and `skills` in Pi. The apply keeps the folders that you added to either list. Do not link a taste skill into a skill folder: through a link, some of its scripts print nothing and exit 0. chezmoi ignores the `.taste-skill` folders that the scripts write there, so an apply keeps them. A taste skill contacts outside sites when it builds a page.
 
 To move a pin:
 
