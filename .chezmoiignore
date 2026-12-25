@@ -37,6 +37,7 @@ install.sh
 .claude/rules/*.original.md
 .claude/skills/**/*.original.md
 .claude/skills/synced
+.claude/skills/.trash
 .claude/output-styles/*.original.md
 .claude/fixtures
 docs
