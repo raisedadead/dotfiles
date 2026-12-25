@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { claudeLink, dsRunner, main } from "../../exact_dot_bin/executable_due-reminder";
@@ -751,4 +751,46 @@ test("ds runs from the home folder with the project as its root, also with a bar
 test("an unknown argument is refused", () => {
   expect(run(["--force"])).toBe(64);
   expect(calls).toEqual([]);
+});
+
+test("a linked checks folder is refused, so no check output lands where it points", () => {
+  const path = openWork("alpha", "- O1 later A Widget · until 2026-12-20", "## Notes", "### O1", "Check: rig-metrics 7");
+  rigMetrics("console.log('counted')");
+  const outside = join(home, "outside");
+  mkdirSync(outside);
+  symlinkSync(outside, join(dirname(path), "checks"));
+
+  expect(run()).toBe(1);
+
+  expect(readdirSync(outside)).toEqual([]);
+  expect(notesOf("Fix")).toEqual([`check failed: could not save ${join(dirname(path), "checks/O1-2026-12-23.txt")}`, SOURCE]);
+});
+
+test("a linked check file is replaced by a new file, and its target stays", () => {
+  const path = openWork("alpha", "- O1 later A Widget · until 2026-12-20", "## Notes", "### O1", "Check: rig-metrics 7");
+  rigMetrics("console.log('counted')");
+  const victim = join(home, "victim");
+  put(victim, "mine\n");
+  const saved = join(dirname(path), "checks/O1-2026-12-23.txt");
+  mkdirSync(dirname(saved));
+  symlinkSync(victim, saved);
+
+  expect(run()).toBe(0);
+
+  expect(readFileSync(victim, "utf8")).toBe("mine\n");
+  expect(lstatSync(saved).isFile()).toBe(true);
+  expect(readFileSync(saved, "utf8")).toBe("counted\n");
+  expect(readdirSync(dirname(saved))).toEqual(["O1-2026-12-23.txt"]);
+});
+
+test("a folder name with a line break cannot forge the source line of another project", () => {
+  const evil = `mallory\n${SOURCE} · beta`;
+  openWork(evil, "- O1 later H Trap · until 2026-12-20");
+  openWork("beta", "- O1 later H Gadget · until 2026-12-20");
+  run();
+  tick("Trap");
+
+  run();
+
+  expect(dsCalls.map(call => call.root)).toEqual([join(root, evil)]);
 });

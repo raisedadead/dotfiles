@@ -1,5 +1,6 @@
 #!/usr/bin/env -S bun --no-env-file --config=/dev/null
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, type Dirent } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, type Dirent } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 const REMINDCTL = "/opt/homebrew/bin/remindctl";
@@ -16,6 +17,7 @@ const MAX_DEPTH = 4;
 const CHECK_TIMEOUT = 300_000;
 const ALERT = 'display notification "See ~/Library/Logs/local.due-reminder.log" with title "Open work reminder failed"';
 const CHECK_LINE = /^\s*(?:[-*]\s+)?Check:(.*)$/;
+const BREAKS = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
 const SKIP = new Set(["node_modules", "_archive", ".git", ".scratchpad"]);
 const LATER = /^\s*[-*]\s*O\d+\s+later\b/;
 const DATED = /·\s*until\b|\buntil\s+\d{4}-\d{1,2}-\d{1,2}/;
@@ -160,6 +162,22 @@ function runCheck(days: string | undefined, home: string): Result {
   return { code: proc.exitCode ?? 1, out: proc.stdout.toString(), err: proc.stderr.toString() };
 }
 
+function writeNew(file: string, text: string): void {
+  const folder = dirname(file);
+  mkdirSync(folder, { recursive: true });
+
+  if (!lstatSync(folder).isDirectory()) throw new Error(`not a folder: ${folder}`);
+
+  const fresh = `${file}.${randomUUID()}`;
+
+  try {
+    writeFileSync(fresh, text, { flag: "wx" });
+    renameSync(fresh, file);
+  } finally {
+    rmSync(fresh, { force: true });
+  }
+}
+
 function check(commands: string[], file: string, home: string, save: boolean) {
   const output: string[] = [];
   let failed = false;
@@ -186,8 +204,7 @@ function check(commands: string[], file: string, home: string, save: boolean) {
 
   if (output.length && save) {
     try {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, output.join(""));
+      writeNew(file, output.join(""));
     } catch {
       failure = `check failed: could not save ${file}`;
     }
@@ -208,7 +225,7 @@ function collect(roots: string[], today: string) {
       const { items, unparsed } = dueItems(text, today);
       const folder = dirname(dirname(path));
       failures.push(...unparsed.map(line => ({ kind: "unparsed" as const, note: `not parsed: ${path} line ${line}` })));
-      projects.push({ name: basename(folder).replace(/^\./, ""), folder, path, text, items, clean: !unparsed.length });
+      projects.push({ name: basename(folder).replace(/^\./, "").replace(BREAKS, "?"), folder, path, text, items, clean: !unparsed.length });
     }
   }
 
