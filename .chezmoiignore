@@ -89,6 +89,9 @@ tests
 !.omp/agent/skills/rig-copy
 .omp/agent/skills/rig-copy/*
 !.omp/agent/skills/rig-copy/SKILL.md
+!.omp/agent/skills/writer
+.omp/agent/skills/writer/*
+!.omp/agent/skills/writer/SKILL.md
 !.omp/agent/skills/rex
 .omp/agent/skills/rex/*
 !.omp/agent/skills/rex/SKILL.md
