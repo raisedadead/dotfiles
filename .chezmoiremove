@@ -13,7 +13,7 @@
 .claude/skills/rex-handoff
 .claude/skills/cmd-agents-md
 .claude/skills/cmd-add-skill
-.claude/skills/cmd-refresh-plugins/scripts/refresh_plugins.sh
+.claude/skills/cmd-refresh-plugins
 .claude/agents/notebook.md
 .claude/rules/90-plugins.md
 .claude/workflows/lens-review.js

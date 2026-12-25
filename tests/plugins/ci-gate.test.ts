@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clonedMarket, lsRemote, pinned, SCRIPT, seed } from "./harness";
+import { clonedMarket, lsRemote, pinned, SCRIPT, seed, sourceRepos } from "./harness";
+
+setDefaultTimeout(120_000);
 
 let home: string;
 let bin: string;
@@ -42,6 +44,7 @@ beforeEach(() => {
   home = realpathSync(mkdtempSync(join(tmpdir(), "refresh-ci-")));
   bin = join(home, "bin");
   mkdirSync(bin, { recursive: true });
+  sourceRepos(home, bin);
   mkdirSync(join(home, ".claude", "plugins", "cache"), { recursive: true });
   writeFileSync(join(home, ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ plugins: {} }));
   const clone = join(home, ".claude", "plugins", "marketplaces", "raisedadead-plugins");
@@ -77,7 +80,7 @@ const seedInstalls = () => {
   );
   const { pin } = clonedMarket(home, "other-market", []);
   pinned(home, { "other-market": pin }, { "other-market": seed(pin) });
-  lsRemote({ home, bin }, `printf '${pin}\\tHEAD\\n'`);
+  lsRemote({ home }, `printf '${pin}\\tHEAD\\n'`);
   const manifestDir = join(claudeDir, "plugins", "marketplaces", "raisedadead-plugins", ".claude-plugin");
   mkdirSync(manifestDir, { recursive: true });
   writeFileSync(

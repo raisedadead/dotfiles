@@ -228,6 +228,7 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 ### Plugins and MCP
 
 - First-party plugin source is `~/DEV/rd/claude-code-plugins`. Resolve a deployed file from `installPath` in `~/.claude/plugins/installed_plugins.json`.
+- The skill `cmd-plugins` updates and installs plugins and [outside skills](#outside-skills). `dot_claude/.plugins/` holds its review records and the findings that the operator accepted. chezmoi deploys nothing from that folder. The skill takes each pin from the `dot_claude` commit on GitHub, so a pin change works only after it lands. `dot_claude/workflows/plugin-check.js` is its check workflow.
 - A plugin hook runs outside the rig mod. Read the manifest and the hook registrations before you enable a plugin. To stop its hooks, disable the plugin in `enabledPlugins`.
 - The worktrunk plugin approves `EnterWorktree` outside the rig guard. This is an accepted gap.
 - `mcpServers` in `dot_claude/.settings.managed.json` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state.
@@ -315,10 +316,8 @@ Oh My Pi and Pi read the two taste skills, `design-taste-frontend` and `taste-co
 
 To move a pin:
 
-1. Fetch the new archive into an empty folder, and read the changes from the old commit.
-1. Get a security review of the changes.
-1. Write the new commit and the new checksum (`shasum -a 256`) into the externals file. Move the pin of the Claude Code plugin for the same repository at the same time.
-1. If a skill is new, gone or renamed, change the list there and in [.chezmoiignore](../.chezmoiignore). For a gone skill, also add its path to [.chezmoiremove](../.chezmoiremove).
+1. In Claude Code, run the skill `cmd-plugins`. It gets the reviews, and its `pin` mode compares the archive with the commit and writes the commit and the checksum here. When a Claude Code plugin comes from the same repository, it moves both pins together.
+1. If `pin` stops because a skill is new or gone, change the list there and in [.chezmoiignore](../.chezmoiignore). For a gone skill, also add its path to [.chezmoiremove](../.chezmoiremove). Then run `pin` again.
 
 GitHub builds an archive on request, so its checksum can change for the same commit. chezmoi then stops with a checksum error before it changes a file. Compare the files in the new archive with that commit before you write a new checksum.
 

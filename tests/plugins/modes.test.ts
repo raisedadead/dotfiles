@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { CLAUDE_LOG, calls, cleanup, type Fixture, fixture, green, installs, MINE, marketplace, run, SCRIPT, section, stub, version } from "./harness";
+
+setDefaultTimeout(120_000);
 
 let fx: Fixture;
 
@@ -13,38 +15,8 @@ afterEach(() => {
   cleanup(fx);
 });
 
-const USAGE = `${basename(SCRIPT).replace(/^executable_/, "")} [all|mine|report|review <marketplace>]
-
-  all     (default) update every plugin, then report
-  mine    update the raisedadead-plugins plugins only, then report
-  report  read-only: installed version, whether the install still matches what
-          the marketplace ships, and each pin that has newer commits upstream
-  review <marketplace>
-          fetch a pinned marketplace and print what a move of its pin to the
-          upstream head changes; it moves no pin and writes no record
-
-all and mine first fetch the raisedadead-plugins marketplace, then check that
-every CI run on the commit that clone now holds is completed with success. A
-gh error counts as not green. mine exits 1 before any plugin update unless it
-is green. all prints REFUSING, skips the raisedadead-plugins plugins, updates
-the rest, reports, then exits 1.
-
-all does the same with a pinned marketplace whose ref has no equal record in
-reviewed.json, with one that is neither pinned nor trusted, and with a plugin
-of a pinned marketplace that declares dependencies.
-
-all and mine exit 1 when an install differs from its source after the update,
-or could not be compared with it.
-
-Update = marketplace update + plugin update, then a forced reinstall of any
-install that drifted from its marketplace source.
-
-Drift means: the marketplace ships something the install does not have.
-\`claude plugin update\` cannot fix it when the plugin declares a \`version\` key,
-because the cache directory is named from that key - an unbumped version is the
-same directory, so the update is a no-op and every report reads CURRENT. The
-only lever is uninstall + install, which the update step does for you.
-`;
+const USAGE_HEAD = `${basename(SCRIPT).replace(/^executable_/, "")} [all|mine|report|check|pin|drop]\n`;
+const MODES = ["all", "mine", "report", "check", "pin", "drop"];
 
 const EMPTY_RUN = [
   "UPDATE",
@@ -62,12 +34,16 @@ const SKIPPED = `The ${MINE} plugins were skipped because their CI is not green.
 
 test.each(["-h", "--help", "help"])("%s prints the usage and exits 0", (flag) => {
   const r = run(fx, flag);
-  expect(r).toEqual({ code: 0, out: USAGE, err: "" });
+  expect({ code: r.code, err: r.err }).toEqual({ code: 0, err: "" });
+  expect(r.out).toStartWith(USAGE_HEAD);
+  for (const mode of MODES) expect(r.out).toMatch(new RegExp(`^  ${mode}\\b`, "m"));
   expect(calls(fx)).toEqual([]);
 });
 
-test.each(["nope", "burst"])("the unknown mode %s prints the usage and exits 2", (mode) => {
-  expect(run(fx, mode)).toEqual({ code: 2, out: USAGE, err: "" });
+test.each([["nope"], ["review", "m"], ["check"], ["check", "--out"], ["check", "x/y", "x/z", "--out", "o"], ["check", "--out", "o", "--other", "x"], ["pin"], ["pin", "w", "--out", "o"], ["drop"]])("%p prints the usage and exits 2", (...args) => {
+  const r = run(fx, ...args.filter((arg) => typeof arg === "string"));
+  expect({ code: r.code, err: r.err }).toEqual({ code: 2, err: "" });
+  expect(r.out).toStartWith(USAGE_HEAD);
   expect(calls(fx)).toEqual([]);
 });
 

@@ -744,7 +744,7 @@ function checkPluginSrcDrift(): number {
       log(`  note: ${key} git diff exited ${rc} in ${own}`);
       continue;
     }
-    log(`  WARN: ${key} installed ${sha.slice(0, 12)} differs from plugins/${name} on origin/main (${main.slice(0, 12)}) — run /cmd-refresh-plugins`);
+    log(`  WARN: ${key} installed ${sha.slice(0, 12)} differs from plugins/${name} on origin/main (${main.slice(0, 12)}) — run /cmd-plugins`);
     found++;
   }
   if (found === 0) log("  clean");

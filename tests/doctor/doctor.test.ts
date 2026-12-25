@@ -388,7 +388,7 @@ test("plugin drift warns only when origin/main changes the plugin after the inst
   expect(drift()).toEqual(["  clean"]);
   git(own, "update-ref", "refs/remotes/origin/main", c2);
   expect(drift()).toEqual([
-    `  WARN: whetstone@raisedadead-plugins installed ${c1.slice(0, 12)} differs from plugins/whetstone on origin/main (${c2.slice(0, 12)}) — run /cmd-refresh-plugins`,
+    `  WARN: whetstone@raisedadead-plugins installed ${c1.slice(0, 12)} differs from plugins/whetstone on origin/main (${c2.slice(0, 12)}) — run /cmd-plugins`,
   ]);
   installed(c2);
   git(own, "update-ref", "refs/remotes/origin/main", c3);

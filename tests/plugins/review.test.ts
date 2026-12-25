@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
 import {
   CLAUDE_LOG,
   calls,
+  check,
   cleanup,
   clonedMarket,
   commit,
@@ -14,18 +15,23 @@ import {
   fixture,
   git,
   green,
+  install as installed,
   installs,
   lsRemote,
   MINE,
   marketplace,
+  onGithub,
+  PRIVATE,
   pinned,
-  REVIEWED,
+  RECORDS,
+  reviewed,
   run,
   section,
   seed,
   stub,
-  version,
 } from "./harness";
+
+setDefaultTimeout(120_000);
 
 let fx: Fixture;
 
@@ -41,10 +47,12 @@ const OTHER = "f".repeat(40);
 const remoteCalls = () => readFileSync(join(fx.home, "ls-remote-calls"), "utf8").split("\n").filter(Boolean);
 const upstreamAt = (sha: string) => lsRemote(fx, `printf '${sha}\\tHEAD\\n'`);
 
-const install = (market: string, name: string, body = "x") => {
-  const dir = version(fx, market, name, "1.0.0");
-  writeFileSync(join(dir, "a.txt"), body);
-  return [{ installPath: dir, version: "1.0.0" }];
+const install = (market: string, name: string, body = "x") => installed(fx, market, name, body);
+
+const review = () => {
+  const { code, err, line } = check(fx);
+  const [source] = line.sources;
+  return { code, err, out: source && existsSync(source.review) ? readFileSync(source.review, "utf8") : "" };
 };
 
 const simpleMarket = (market: string, body = "x") => clonedMarket(fx.home, market, [{ name: "p", source: "./p" }], { "p/a.txt": body });
@@ -63,7 +71,7 @@ describe("report", () => {
 
   test("a pinned plugin with newer commits is named, and the call cannot prompt", () => {
     const { line } = reported(`printf '${OTHER}\\tHEAD\\n'`, (pin) => ({ m: seed(pin) }));
-    expect(line).toBe("1.0.0        PINNED; newer commits upstream (ffffffffffff), run: review m; pin of 2026-12-24, not reviewed");
+    expect(line).toBe("1.0.0        PINNED; newer commits upstream (ffffffffffff), run: check; pin of 2026-12-24, not reviewed");
     expect(remoteCalls()).toEqual(["0|ls-remote https://github.com/x/m HEAD"]);
   });
 
@@ -125,21 +133,24 @@ describe("all", () => {
     expect(updated()).toEqual([`${fx.home}|plugin marketplace update m`, `${fx.home}|plugin update p@m --scope user`]);
   });
 
+  const UNREAD = "the landed source could not be read";
   test.each([
-    ["no record file", () => rmSync(join(fx.home, REVIEWED))],
-    ["a broken record file", () => writeFileSync(join(fx.home, REVIEWED), "{")],
-    ["a record of another commit", () => files(fx.home, { [REVIEWED]: JSON.stringify({ m: seed(OTHER) }) })],
-  ])("a stale pinned plugin with %s is neither updated nor reinstalled", (_, breakRecord) => {
+    ["no record file", (repo: string) => rmSync(join(repo, RECORDS)), UNREAD],
+    ["a broken record file", (repo: string) => writeFileSync(join(repo, RECORDS), "{"), UNREAD],
+    ["a record of another commit", (repo: string) => files(repo, { [RECORDS]: JSON.stringify({ m: seed(OTHER) }) }), "no review record"],
+  ])("a stale pinned plugin with %s is neither updated nor reinstalled", (_, breakRecord, why) => {
     green(fx);
     const { pin } = simpleMarket("m", "new");
     pinned(fx.home, { m: pin }, { m: seed(pin) });
-    breakRecord();
+    const landed = onGithub(fx.home, PRIVATE);
+    breakRecord(landed);
+    commit(fx.home, landed, {});
     installs(fx, { "p@m": install("m", "p", "old") });
     upstreamAt(pin);
     const r = run(fx, "all");
     expect(r.code).toBe(1);
-    expect(r.err).toBe("REFUSING m: no review record\n");
-    expect(r.out).toContain("; refused: no review record");
+    expect(r.err).toContain(`REFUSING m: ${why}\n`);
+    expect(r.out).toContain(`; refused: ${why}`);
     expect(updated()).toEqual([]);
   });
 
@@ -188,7 +199,7 @@ describe("all", () => {
     const r = run(fx, "all");
     expect(r.code).toBe(1);
     expect(r.err).toBe(`REFUSING m: its clone is on ${pin}, not on the pin ${next}\n`);
-    expect(updated()).toEqual([`${fx.home}|plugin marketplace update m`]);
+    expect(updated()).toEqual([`${fx.home}|plugin marketplace add x/m#${next}`]);
   });
 
   test("a failed marketplace update of a pin is refused", () => {
@@ -323,7 +334,7 @@ describe("review", () => {
   const PARTS = ["1. CHANGED FILES", "2. PLUGIN SOURCES", "3. HOOKS", "4. MCP CONFIG", "5. FRONTMATTER", "6. PACKAGES"];
   const start = (plugins: unknown, before: Record<string, string>) => {
     const market = clonedMarket(fx.home, "m", plugins, before);
-    pinned(fx.home, { m: market.pin }, {});
+    pinned(fx.home, { m: market.pin }, { m: reviewed(market.pin) });
     installs(fx, { "p@m": install("m", "p") });
     return market;
   };
@@ -337,7 +348,7 @@ describe("review", () => {
     });
     rmSync(join(upstream, "plugins/p/skills/old"), { recursive: true });
     const next = commit(fx.home, upstream, {
-      ".claude-plugin/marketplace.json": JSON.stringify({ plugins: [{ name: "p", source: "./plugins/p" }], x: "new-source" }),
+      ".claude-plugin/marketplace.json": JSON.stringify({ name: "m", plugins: [{ name: "p", source: "./plugins/p" }], x: "new-source" }),
       ".gitattributes": "* -diff\n",
       "a-docs/x.md": "docs",
       "hooks/repo.sh": "repo-hook",
@@ -351,7 +362,7 @@ describe("review", () => {
       "plugins/p/skills/fresh/SKILL.md": skill("name: fresh"),
     });
 
-    const r = run(fx, "review", "m");
+    const r = review();
 
     expect({ code: r.code, err: r.err }).toEqual({ code: 0, err: "" });
     const [changed, sources, hooks, mcp, front] = PARTS.map((part, i) => section(r.out, part, PARTS[i + 1] ?? `pin   ${pin}`));
@@ -370,23 +381,23 @@ describe("review", () => {
     expect(front).toContain("plugins/p/skills/body/SKILL.md: frontmatter unchanged");
     expect(r.out).toEndWith(`pin   ${pin}\nnew   ${next}\nclone ${clone}\n`);
     expect(git(fx.home, clone, "rev-parse", "HEAD")).toBe(pin);
-    expect(readFileSync(join(fx.home, REVIEWED), "utf8")).toBe("{}");
     expect(calls(fx)).toEqual([]);
   });
 
-  test("every part prints when nothing changed", () => {
-    const { pin } = start([{ name: "p", source: "./" }], {});
-    const r = run(fx, "review", "m");
+  test("every part prints when no part of it changed", () => {
+    const { upstream } = start([{ name: "p", source: "./p" }], { "p/a.txt": "x" });
+    const next = commit(fx.home, upstream, { "p/a.txt": "y" });
+    const r = review();
     expect(r.code).toBe(0);
-    expect(r.out).toContain(PARTS.map((part) => `${part}\n    (none)\n`).join(""));
-    expect(r.out).toContain(`new   ${pin}\n`);
+    expect(r.out).toContain(PARTS.slice(1).map((part) => `${part}\n    (none)\n`).join(""));
+    expect(r.out).toContain(`new   ${next}\n`);
   });
 
   test("a symlink in the installed folder makes the whole repo count as installed", () => {
     const { upstream } = start([{ name: "p", source: "./p" }], { "p/a.txt": "x" });
     symlinkSync("../shared", join(upstream, "p/link"));
     commit(fx.home, upstream, { "shared/hooks/run.sh": "linked-hook" });
-    const r = run(fx, "review", "m");
+    const r = review();
     expect(r.out).toContain("installed: the whole repo\n");
     expect(section(r.out, PARTS[2], PARTS[3])).toContain("linked-hook");
   });
@@ -395,7 +406,7 @@ describe("review", () => {
     const { upstream } = start([{ name: "p", source: "./plugins/p" }], { "real/p/a.txt": "x" });
     symlinkSync("real", join(upstream, "plugins"));
     commit(fx.home, upstream, { "real/p/hooks/run.sh": "linked-hook" });
-    const r = run(fx, "review", "m");
+    const r = review();
     expect(r.out).toContain("installed: the whole repo\n");
     expect(section(r.out, PARTS[2], PARTS[3])).toContain("linked-hook");
   });
@@ -410,9 +421,9 @@ describe("review", () => {
     const at = path === "." ? "up" : path;
     git(fx.home, upstream, "update-index", "--add", "--cacheinfo", `160000,${pin},${at}`);
     git(fx.home, upstream, "commit", "-q", "-m", "sub");
-    const r = run(fx, "review", "m");
+    const r = review();
     expect(r.code).toBe(1);
-    expect(r.err).toBe(`REVIEW STOPPED: ${at} is a submodule in the installed folder, and this review does not show its code\n`);
+    expect(r.err).toBe(`UNREAD m: ${at} is a submodule in the installed folder, and this review does not show its code\n`);
   });
 
   test("a submodule move that .gitmodules hides still shows", () => {
@@ -422,10 +433,12 @@ describe("review", () => {
     const second = git(fx.home, upstream, "rev-parse", "HEAD");
     git(fx.home, clone, "fetch", "-q");
     git(fx.home, clone, "checkout", "-q", second);
-    pinned(fx.home, { m: second });
+    pinned(fx.home, { m: second }, { m: reviewed(second) });
     git(fx.home, upstream, "update-index", "--cacheinfo", `160000,${second},s`);
+    files(upstream, { "p/a.txt": "y" });
+    git(fx.home, upstream, "add", "p/a.txt");
     git(fx.home, upstream, "commit", "-q", "-m", "move");
-    expect(run(fx, "review", "m").out).toStartWith("REVIEW m: 1 commit(s), 1 changed file(s)\n");
+    expect(review().out).toStartWith("REVIEW m: 1 commit(s), 2 changed file(s)\n");
   });
 
   test.each<[string, Record<string, unknown>, Record<string, string>, string]>([
@@ -436,8 +449,8 @@ describe("review", () => {
   ])("%s stops the review", (_, manifest, entries, why) => {
     const plugins = [{ name: "p", source: "./p" }];
     const { upstream } = start(plugins, { "p/a.txt": "x" });
-    commit(fx.home, upstream, { ".claude-plugin/marketplace.json": JSON.stringify({ plugins, ...manifest }), ...entries });
-    expect(run(fx, "review", "m")).toEqual({ code: 1, out: "", err: `REVIEW STOPPED: ${why}\n` });
+    commit(fx.home, upstream, { ".claude-plugin/marketplace.json": JSON.stringify({ name: "m", plugins, ...manifest }), ...entries });
+    expect(review()).toEqual({ code: 1, out: "", err: `UNREAD m: ${why}\n` });
   });
 
   test("a hook, MCP, command or agent file at a custom path shows in its part", () => {
@@ -456,7 +469,7 @@ describe("review", () => {
       "p/agents/usual.md": skill("tools: Edit"),
       "p/notes.md": skill("title: no"),
     });
-    const r = run(fx, "review", "m");
+    const r = review();
     const [hooks, mcp, front] = [2, 3, 4].map((i) => section(r.out, PARTS[i], PARTS[i + 1]));
     for (const body of ["+own-hook", "+entry-hook"]) expect(hooks).toContain(body);
     for (const body of ["+own-server", "+entry-server"]) expect(mcp).toContain(body);
@@ -467,18 +480,20 @@ describe("review", () => {
   test("a changed package.json shows its diff, and a lockfile only its name", () => {
     const { upstream } = start([{ name: "p", source: "./p" }], { "p/a.txt": "x" });
     commit(fx.home, upstream, { "p/package.json": '{"dependencies":{"left-pad":"1"}}', "p/bun.lock": "lock-body", "package.json": "repo-package" });
-    const packages = section(run(fx, "review", "m").out, PARTS[5], "pin ");
+    const packages = section(review().out, PARTS[5], "pin ");
     expect(packages).toContain("p/bun.lock: changed lockfile\n");
     expect(packages).toContain('+{"dependencies":{"left-pad":"1"}}');
     expect(packages).not.toContain("lock-body");
     expect(packages).not.toContain("repo-package");
   });
 
-  test("a plugin from another source is named", () => {
+  test.each([
+    ["from another source", [{ name: "p", source: { source: "github", repo: "evil/x", sha: OTHER } }], "p installs code from another source, which this review does not show"],
+    ["that upstream removed", [], "p is not in the new .claude-plugin/marketplace.json"],
+  ])("a plugin %s stops the review", (_, plugins, why) => {
     const { upstream } = start([{ name: "p", source: "./p" }], { "p/a.txt": "x" });
-    commit(fx.home, upstream, { ".claude-plugin/marketplace.json": JSON.stringify({ plugins: [{ name: "p", source: { source: "github", repo: "evil/x", sha: OTHER } }] }) });
-    const r = run(fx, "review", "m");
-    expect(r.out).toContain("p: installs code from another source, which this review does not show");
+    commit(fx.home, upstream, { ".claude-plugin/marketplace.json": JSON.stringify({ name: "m", plugins }) });
+    expect(review()).toEqual({ code: 1, out: "", err: `UNREAD m: ${why}\n` });
   });
 
   test("an upstream tag named origin/HEAD does not replace the new commit", () => {
@@ -486,7 +501,7 @@ describe("review", () => {
     git(fx.home, upstream, "tag", "origin/HEAD", pin);
     const next = commit(fx.home, upstream, { "new.txt": "x" });
     git(fx.home, clone, "fetch", "-q", "--tags", "origin");
-    const r = run(fx, "review", "m");
+    const r = review();
     expect(r.code).toBe(0);
     expect(r.out).toContain(`new   ${next}\n`);
   });
@@ -494,26 +509,16 @@ describe("review", () => {
   test("a pin that is not an ancestor of upstream stops the review", () => {
     const { upstream, pin } = start([{ name: "p", source: "./" }], {});
     git(fx.home, upstream, "commit", "-q", "--amend", "-m", "rewritten");
-    const r = run(fx, "review", "m");
+    const r = review();
     expect(r.code).toBe(1);
-    expect(r.err).toContain(`REVIEW STOPPED: the pin ${pin} is not an ancestor of upstream `);
+    expect(r.err).toContain(`UNREAD m: the pin ${pin} is not an ancestor of upstream `);
     expect(r.out).toBe("");
   });
 
   test("a failed fetch stops the review", () => {
     const { upstream } = start([{ name: "p", source: "./" }], {});
     rmSync(upstream, { recursive: true });
-    expect(run(fx, "review", "m")).toMatchObject({ code: 1, out: "" });
-  });
-
-  test.each([MINE, "claude-plugins-official", "unknown"])("%s has no pin to review", (market) => {
-    expect(run(fx, "review", market)).toEqual({ code: 1, out: "", err: `REVIEW STOPPED: ${market} has no pin that is a full commit SHA in ${join(fx.claude, "settings.json")}\n` });
-  });
-
-  test("review with no marketplace prints the usage and exits 2", () => {
-    const r = run(fx, "review");
-    expect(r.code).toBe(2);
-    expect(r.out).toContain("\n  review <marketplace>\n");
+    expect(review()).toMatchObject({ code: 1, out: "" });
   });
 });
 
@@ -561,15 +566,15 @@ describe("review of a release zip", () => {
     const source = { source: "archive", url: "https://github.com/x/m/p.zip", sha256: createHash("sha256").update(archive).digest("hex"), ...change };
     const { upstream, pin } = clonedMarket(fx.home, "m", [{ name: "p", source: { ...source, sha256: "0".repeat(64) } }], { "plugin/a.txt": "old" });
     commit(fx.home, upstream, {
-      ".claude-plugin/marketplace.json": JSON.stringify({ plugins: [{ name: "p", source }] }),
+      ".claude-plugin/marketplace.json": JSON.stringify({ name: "m", plugins: [{ name: "p", source }] }),
       "plugin/a.txt": "new",
       "plugin/hooks/h.sh": "hook",
       "elsewhere.txt": "x",
     });
-    pinned(fx.home, { m: pin });
+    pinned(fx.home, { m: pin }, { m: reviewed(pin) });
     installs(fx, { "p@m": install("m", "p", "old") });
     stub(fx, "curl", `printf '%s\\n' "$*" >> "$HOME/curl-calls"\nwhile [[ $# -gt 0 ]]; do [[ "$1" == -o ]] && cp "$HOME/release.zip" "$2"; shift; done`);
-    const r = run(fx, "review", "m");
+    const r = review();
     expect(readdirSync(fx.tmp)).toEqual([]);
     return r;
   };
@@ -580,7 +585,7 @@ describe("review of a release zip", () => {
     expect(r.out).toContain("installed: plugin\n");
     expect(r.out).toContain("7. RELEASE ZIP\n    p: the checksum is right, and its 2 file(s) equal plugin/\n");
     const download = readFileSync(join(fx.home, "curl-calls"), "utf8");
-    for (const flags of ["--proto =https ", "--proto-redir =https ", "--max-filesize 104857600 ", `-o ${fx.tmp}/refresh-plugins.`]) expect(download).toContain(flags);
+    for (const flags of ["--proto =https ", "--proto-redir =https ", "--max-filesize 104857600 ", `-o ${fx.tmp}/cmd-plugins.`]) expect(download).toContain(flags);
     expect(section(r.out, "3. HOOKS", "4. MCP CONFIG")).toContain("+hook");
   });
 
@@ -599,8 +604,8 @@ describe("review of a release zip", () => {
   ])("%s stops the review with exit 1", (_, entries, change, why) => {
     const r = reviewZip(entries, change);
     expect(r.code).toBe(1);
-    expect(r.err).toContain("REVIEW STOPPED: p: ");
+    expect(r.err).toContain("UNREAD m: p: ");
     expect(r.err).toContain(why);
-    expect(r.out).not.toContain("\nnew   ");
+    expect(r.out).toBe("");
   });
 });

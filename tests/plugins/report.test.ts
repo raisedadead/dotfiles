@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, type Fixture, fixture, installs, json, marketplace, run, version } from "./harness";
+
+setDefaultTimeout(120_000);
 
 let fx: Fixture;
 

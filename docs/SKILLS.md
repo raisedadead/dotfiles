@@ -8,8 +8,9 @@ Follow the order. A design skill that you read after the code exists can only cr
 
 ## First-party skills
 
-They are in `dot_claude/skills/`, and the description of each skill says what it does. Three need a note:
+They are in `dot_claude/skills/`, and the description of each skill says what it does. Four need a note:
 
+- `cmd-plugins` drives each install or update of a plugin or an outside skill.
 - `rig-plan` writes a plan and gets it checked. When the work needs more than one session, `dossier:plan` drives the plan.
 - `rig-secrets` holds the steps for a 1Password item. Read it before the first `op` call.
 - `web-guidance` reads the pinned web platform guides. See [Outside skills](ARCHI.md#outside-skills).

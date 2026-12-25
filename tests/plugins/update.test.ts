@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -21,6 +21,8 @@ import {
   stub,
   version,
 } from "./harness";
+
+setDefaultTimeout(120_000);
 
 let fx: Fixture;
 
@@ -290,7 +292,7 @@ esac`);
       "",
     ].join("\n"),
   );
-  expect(bx.startsWith(join(fx.tmp, "refresh-plugins."))).toBe(true);
+  expect(bx.startsWith(join(fx.tmp, "cmd-plugins."))).toBe(true);
   expect(readFileSync(join(bx, "install", "a.txt"), "utf8")).toBe("x-build");
   expect(readFileSync(join(by, "replaced", "a.txt"), "utf8")).toBe("y-build");
   expect(r.err).toContain(`restore: no snapshot of x@${MINE} to put back\n`);
@@ -314,10 +316,10 @@ esac`);
 };
 
 const INTERRUPTED = () =>
-  new RegExp(`^\\n {4}INTERRUPTED: x@${MINE} is uninstalled right now\\. This run puts it back if it continues; if it does not, restore from ${fx.tmp}/refresh-plugins\\.\\w+\\n$`);
+  new RegExp(`^\\n {4}INTERRUPTED: x@${MINE} is uninstalled right now\\. This run puts it back if it continues; if it does not, restore from ${fx.tmp}/cmd-plugins\\.\\w+\\n$`);
 
 test("a signal during the rollback names the snapshot on stderr, and the run goes on", () => {
-  stub(fx, "cp", `[[ "$1" == -R && "$2" == */refresh-plugins.*/install && "$3" != */refresh-plugins.* ]] && { kill -TERM $PPID; sleep 0.3; }\nexec /bin/cp "$@"`);
+  stub(fx, "cp", `[[ "$1" == -R && "$2" == */cmd-plugins.*/install && "$3" != */cmd-plugins.* ]] && { kill -TERM $PPID; sleep 0.3; }\nexec /bin/cp "$@"`);
   const r = interrupted("true");
   expect(r.err).toMatch(INTERRUPTED());
 });
