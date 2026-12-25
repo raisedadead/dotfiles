@@ -20,6 +20,10 @@ const chezmoi = (...args: string[]) => {
   return out;
 };
 
+Bun.plugin({
+  name: "claude-code",
+  setup: build => void build.module("claude-code", () => ({ loader: "object", exports: { atom: () => undefined, read: () => undefined, update: async () => undefined } })),
+});
 // security: the rig's own secret path test (dot_claude/mods/rig/src/secrets.ts), as mcp__rig__dotfile_apply uses it; when it does not load, no diff prints.
 const secretPath = await import(`${chezmoi("source-path")}/dot_claude/mods/rig/src/secrets.ts`)
   .then(module => module.secretPath as (path: string) => boolean)

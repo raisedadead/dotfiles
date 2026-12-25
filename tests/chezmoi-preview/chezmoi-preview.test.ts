@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -122,6 +122,15 @@ test("with no rig secret test to load, no diff is printed", () => {
   const { out } = run([`${root}/changed`]);
   expect(out).toContain("  diff: hidden, the rig's secret test did not load\n");
   expect(out).not.toContain("+new");
+});
+
+test("the rig's real secret test loads: a plain diff shows and a secret path stays hidden", () => {
+  rmSync(join(stub, "src/dot_claude"), { recursive: true });
+  symlinkSync(resolve(import.meta.dir, "../../dot_claude"), join(stub, "src/dot_claude"));
+  const { out } = run([`${root}/changed`, `${root}/dotenv`]);
+  expect(out).toContain("    +new\n");
+  expect(out).toContain("  diff: hidden, it touches a secret path\n");
+  expect(out).not.toContain("TOKEN");
 });
 
 test("an encrypted target runs no diff", () => {
