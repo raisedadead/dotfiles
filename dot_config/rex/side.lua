@@ -11,6 +11,8 @@ local FILES = {}
 
 local function fail(err) error(err, 0) end
 
+function M.bounds(sid) return BOUNDS_OF[sid] or BOUNDS end
+
 local function close(sid, bid)
   local _, err = rex.call("block.close", { session_id = sid, block_id = bid })
   if err then fail(err) end
@@ -62,7 +64,7 @@ local function open(sid, here, label, cmd)
   end
   local r, err = rex.session.new_layer{
     session_id = sid, window_id = here.window_id, focus = true,
-    bounds = BOUNDS_OF[sid] or BOUNDS,
+    bounds = M.bounds(sid),
     layout = rex.layout.block{
       flavor = lib.SHELL, label = label, options = { command = cmd, cwd = cwd },
     },
@@ -76,7 +78,7 @@ end
 local function bring(sid, here, b)
   if here.labels[b.block_id] then
     call("session.float_block", {
-      session_id = sid, block_id = b.block_id, bounds = BOUNDS_OF[sid] or BOUNDS,
+      session_id = sid, block_id = b.block_id, bounds = M.bounds(sid),
     })
     rex.session.focus_block{ session_id = sid, block_id = b.block_id }
     return { state = "moved", block_id = b.block_id }
@@ -90,7 +92,7 @@ local function bring(sid, here, b)
     session_id = sid, block_id = b.block_id, anchor_block_id = main,
   })
   call("session.float_block", {
-    session_id = sid, block_id = b.block_id, bounds = BOUNDS_OF[sid] or BOUNDS,
+    session_id = sid, block_id = b.block_id, bounds = M.bounds(sid),
   })
   rex.session.focus_block{ session_id = sid, block_id = b.block_id }
   return { state = "moved", block_id = b.block_id }
@@ -163,7 +165,7 @@ function M.toggle(ctx, kind, file)
   end
   if b and not here.floating[b] then
     call("session.float_block", {
-      session_id = sid, block_id = b, bounds = BOUNDS_OF[sid] or BOUNDS,
+      session_id = sid, block_id = b, bounds = M.bounds(sid),
     })
     here, err = lib.where(sid)
     if not here then fail(err) end

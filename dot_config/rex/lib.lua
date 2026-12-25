@@ -42,8 +42,6 @@ function M.where(sid, window_id)
         zoomed = w.zoomed_block_id, labels = {}, floating = {}, layers = w.layers or {},
       }
       for _, l in ipairs(w.layers or {}) do
-        local split = l.kind == "tiled" and l.layout and l.layout.split
-        if split then here.root = split.split_id end
         for _, b in ipairs(l.blocks or {}) do
           here.labels[b.block_id] = b.label
           if l.kind ~= "tiled" then here.floating[b.block_id] = l end
@@ -211,6 +209,13 @@ local function reuse(ctx, here, bid)
   local sid = ctx.session_id
   local p = (ctx.block_id or here.focused) == bid and M.popup_of(sid, bid)
   if not p or p.agent then
+    local layer = here.floating[bid]
+    if layer then
+      local _, err = rex.call("session.set_layer_state", {
+        session_id = sid, layer_id = layer.layer_id, state = "normal", focus = true,
+      })
+      if err then return nil, err end
+    end
     rex.session.focus_block{ session_id = sid, block_id = bid }
     return bid, nil, "focused"
   end
@@ -245,13 +250,12 @@ function M.popup(ctx, o)
     M.BIN .. "rex-popup", src or "-", here.focused or "-", here.zoomed or "-", "--",
   }
   for _, a in ipairs(o.cmd) do cmd[#cmd + 1] = a end
+  local options = { command = cmd, cwd = cwd }
+  for k, v in pairs(o.options or {}) do options[k] = v end
   local r, e = rex.session.new_layer{
     session_id = sid, window_id = here.window_id, focus = true,
     bounds = o.bounds or { 0.1, 0.1, 0.8, 0.8 },
-    layout = rex.layout.block{
-      flavor = M.SHELL, label = o.label,
-      options = { command = cmd, cwd = cwd },
-    },
+    layout = rex.layout.block{ flavor = M.SHELL, label = o.label, options = options },
   }
   if not r then return nil, e end
   return r.block_ids[1]

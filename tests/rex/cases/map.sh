@@ -1,7 +1,7 @@
 # shellcheck shell=bash disable=SC2154
 # shellcheck source=tests/rex/app-helpers.sh
 source "$REPO/tests/rex/app-helpers.sh"
-z_label=app:map
+z_label=popup:app:map
 rm -f "$app_home/.cargo/bin/rex-map"
 app_config
 
@@ -10,9 +10,9 @@ check "the palette has Toggle Activity Map" mz_listed
 check "alt+m toggles the activity map" grep -qE '^alt\+m +map_toggle( |$)' <<<"$(R keymap)"
 
 app_session map
-m_toggle() { R "do" -s "$Z" -b "$1" map_toggle >/dev/null 2>&1 || true; }
-d_toggle() { R "do" -s "$Z" -b "$1" dossiers_toggle >/dev/null 2>&1 || true; }
-both() { echo "$(z_labelled app:dossiers)|$(z_labelled app:map)"; }
+m_toggle() { app_key "$1" map_toggle; }
+d_toggle() { app_key "$1" dossiers_toggle; }
+both() { echo "$(z_labelled popup:app:dossiers)|$(z_labelled popup:app:map)"; }
 
 check "Toggle Activity Map says when the app is not installed" \
 	said "$Z" "rex-map is not installed: $app_home/.cargo/bin/rex-map" -b "$zA" map_toggle
@@ -25,29 +25,34 @@ z_split "$zA" right >/dev/null
 R focus -s "$Z" "$zA" >/dev/null
 m_toggle "$zA"
 m=$(z_apps)
-check "the activity map takes the right third with the focus" \
-	test "$(z_rect "$m") $(z_focus)" = "67 0 33 100 $m"
+check "the activity map floats over the tab with the focus" \
+	test "$(layer_kind "$Z" "$m") $(z_bounds "$m") $(z_focus)" = "floating $float_bounds $m"
+check "the activity map starts with --leave" until5 file_has "$SB/t/rex-map.args" '^--leave$'
 m_toggle "$m"
 check "the key closes the activity map and focus goes back" \
 	test "$(z_count) $(z_focus)" = "0 $zA"
 
 d_toggle "$zA"
-d=$(z_labelled app:dossiers)
+d=$(z_labelled popup:app:dossiers)
 m_toggle "$d"
 m=$(z_apps)
-check "beside the dossier app, the map takes the far right third" \
-	test "$(both) $(z_rect "$m") $(z_focus)" = "$d|$m 67 0 33 100 $m"
+z_front() {
+	zview | jq -r '.active_window_id as $a | .windows[]
+		| select(.window_id == $a) | .layers[-1].blocks[0].block_id'
+}
+check "the map floats over the dossier app" \
+	test "$(both) $(z_focus) $(z_front)" = "$d|$m $m $m"
 m_toggle "$m"
-check "the map key closes only the map" test "$(both) $(z_focus)" = "$d| $d"
+check "the map key closes only the map and focus goes back" test "$(both) $(z_focus)" = "$d| $d"
 m_toggle "$d"
 m=$(z_apps)
 d_toggle "$m"
-check "the dossier key closes only the dossier app" test "$(both)" = "|$m"
-d_toggle "$m"
-d=$(z_labelled app:dossiers)
-check "beside the map, the dossier app takes the far right third" \
-	test "$(z_rect "$d") $(z_focus)" = "67 0 33 100 $d"
+check "the dossier key focuses the dossier app behind the map" \
+	test "$(both) $(z_focus)" = "$d|$m $d"
+check "the focused dossier app comes to the front" test "$(z_front)" = "$d"
 d_toggle "$d"
+check "a second press closes only the dossier app" test "$(both)" = "|$m"
+R focus -s "$Z" "$m" >/dev/null
 m_toggle "$m"
 check "both keys leave no app pane" test "$(both)" = "|"
 
@@ -60,7 +65,7 @@ check "a restored bare shell is replaced by the activity map" \
 m_toggle "$m"
 o=$(z_restored)
 R "do" -s "$Z" agents_resume >/dev/null
-check "agents_resume closes a restored activity map pane" until5 no_label "$Z" app:map
+check "agents_resume closes a restored activity map pane" until5 no_label "$Z" popup:app:map
 
 R kill -s "$Z" >/dev/null 2>&1 || true
 app_restore
