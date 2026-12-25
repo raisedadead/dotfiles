@@ -193,7 +193,7 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
-The skill `rig-copy` holds the rules for a text that a person must act on away from the chat, such as a reminder or an alert. Its source is `dot_claude/skills/rig-copy/`. Claude Code reads it from `~/.claude/skills`. Oh My Pi and Pi read it, and the [Rex stub](SKILLS.md#vendor-skills) `rex`, through links in their own skill folders, `~/.omp/agent/skills/` and `~/.pi/agent/skills/`, which `dot_omp` and `dot_pi` hold. Each link points to the copy in `~/.claude/skills`, so the doctor's refresh of the Rex stub covers it.
+The skill `rig-copy` holds the rules for a text that a person must act on away from the chat, such as a reminder or an alert. Its source is `dot_claude/skills/rig-copy/`. Claude Code reads it from `~/.claude/skills`. Oh My Pi and Pi read it, and the [Rex stub](SKILLS.md#vendor-skills) `rex`, through links in their own skill folders, `~/.omp/agent/skills/` and `~/.pi/agent/skills/`, which `dot_omp` and `dot_pi` hold. Each link points to the copy in `~/.claude/skills`, so the doctor's refresh of the Rex stub covers it. Oh My Pi reads `web-guidance` and `chrome-extensions` through the same kind of link: see [Outside skills](#outside-skills).
 
 Do not link either skill into `~/.agents/skills`: Codex and Antigravity read that folder. `rex skill setup --agent codex` writes its own `~/.agents/skills/rex` there. [.chezmoiremove](../.chezmoiremove) names that path, so the next full apply asks before it removes Rex's file, and without a terminal that apply fails.
 
@@ -284,16 +284,41 @@ Check: [G2](MAINTENANCE.md#g2-job-scripts).
 
 [dot_omp/RIG.md](../dot_omp/RIG.md) (private) describes the prompts, the guard, the workers and the Rex integration. [README.md](README.md#oh-my-pi) holds the daily steps.
 
-- "Git steps in omp" in `dot_omp/private_agent/private_RULES.md.tmpl` says how Oh My Pi does the steps of the [Git policy](#shared-agent-pages). If `dot_claude/shared/GIT.md` is absent, chezmoi ignores all of `.omp`.
+- "Git steps in omp" in `dot_omp/private_agent/private_RULES.md.tmpl` says how Oh My Pi does the steps of the [Git policy](#shared-agent-pages). If `dot_claude/shared/GIT.md` or `.config.managed.yml` is absent, chezmoi ignores all of `.omp` and fetches no outside skill for it.
 - Homebrew owns the `omp` binary.
 - `dot_omp/private_agent/.config.managed.yml` owns the managed settings. `modify_private_config.yml` merges them into `~/.omp/agent/config.yml` on macOS and keeps the other settings.
-- Model routing, credentials, consent state, sessions and installed plugins stay local. None of `.omp`, `agent` and `skills` is an exact directory: `~/.omp/agent/skills` holds skills that the source does not own.
+- Model routing, credentials, consent state, sessions and installed plugins stay local. None of `.omp`, `agent` and `skills` is an exact directory, so a skill that you add to `~/.omp/agent/skills` by hand stays there.
+
+[Outside skills](#outside-skills) says where the skills that are not ours come from.
 
 ## Pi
 
 [dot_pi/RIG.md](../dot_pi/RIG.md) (private) lists the managed files and describes the gate. "Git steps in Pi" in `dot_pi/agent/AGENTS.md.tmpl` says how Pi does the steps of the [Git policy](#shared-agent-pages).
 
 If `CORE.md` or `GIT.md` is absent from `dot_claude/shared/`, chezmoi ignores all of `.pi`, also the gate `gate.ts`. To deploy a new file, allow its path in [.chezmoiignore](../.chezmoiignore). Keep an old path there until [.chezmoiremove](../.chezmoiremove) has removed it, because chezmoi does not remove an ignored path.
+
+## Outside skills
+
+The skills of other authors that the agents read are [externals](../.chezmoiexternal.toml.tmpl), on macOS only. Each has a fixed commit and a sha256 checksum of the GitHub archive. The Claude Code plugins pin their own copies.
+
+| Source                                                                                  | What lands                                        | Who reads it                                               |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------- |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills)                           | The design skills                                 | Oh My Pi. Claude Code has the plugin `emil`                |
+| [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | `chrome-extensions`, in `~/.claude/skills`        | Claude Code, and Oh My Pi through links                    |
+| The same repository                                                                     | `guides`, in `~/.local/share/modern-web-guidance` | Claude Code and Oh My Pi, through our skill `web-guidance` |
+
+Our skill `web-guidance` is in `dot_claude/skills/web-guidance/`. The `SKILL.md` of Google for `modern-web-guidance` goes to no agent, because it runs `npx` and sends data to Google. `dot_omp` holds the links of Oh My Pi.
+
+To move a pin:
+
+1. Fetch the new archive into an empty folder, and read the changes from the old commit.
+1. Get a security review of the changes.
+1. Write the new commit and the new checksum (`shasum -a 256`) into the externals file. Move the pin of the Claude Code plugin for the same repository at the same time.
+1. If a skill is new, gone or renamed, change the list there and in [.chezmoiignore](../.chezmoiignore). For a gone skill, also add its path to [.chezmoiremove](../.chezmoiremove).
+
+GitHub builds an archive on request, so its checksum can change for the same commit. chezmoi then stops with a checksum error before it changes a file. Compare the files in the new archive with that commit before you write a new checksum.
+
+`ego-browser` is the accepted exception, with no pin and no review: the [ego lite](#ego-lite) app rewrites it and has no off switch, and it is the only general browser of the agents.
 
 ## Antigravity CLI
 
@@ -330,4 +355,4 @@ The app writes these items when it starts, and it has no setting to stop this ([
 | `dotfiles-privatize.sh <dir>` | Moves a source directory to a [private submodule](#private-submodules)         |
 | `pkill`, `pgrep`              | Refuse an option that follows the pattern                                      |
 
-The doctor runs at each new Claude Code session start, and the statusline shows the warning count. Outside this repository, it checks only the agent additions. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills`, or the `rex` and `rig-copy` folders in `~/.omp/agent/skills` and `~/.pi/agent/skills`, to a missing file. It detects an item after the write and does not block it.
+The doctor runs at each new Claude Code session start, and the statusline shows the warning count. Outside this repository, it checks only the agent additions. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills`, or a linked skill folder in `~/.omp/agent/skills` and `~/.pi/agent/skills`, to a missing file. It detects an item after the write and does not block it.

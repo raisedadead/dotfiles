@@ -41,3 +41,39 @@
     [".config/sketchybar/lua/icon_map.lua".checksum]
         sha256 = "b4180f13cb26b03e3cb09e554c5406f527b49ebdf31aba43ffa724c99f4e715b"
 {{ end -}}
+
+{{ $src := .chezmoi.sourceDir -}}
+{{ $darwin := eq .chezmoi.os "darwin" -}}
+{{ $policy := stat (joinPath $src "dot_claude/shared/GIT.md") -}}
+{{ $claude := and $darwin (stat (joinPath $src "dot_claude/CLAUDE.md")) -}}
+{{ $omp := and $darwin $policy (stat (joinPath $src "dot_omp/private_agent/.config.managed.yml")) -}}
+
+{{ $emil := dict
+     "url" "https://github.com/emilkowalski/skills/archive/82d613b20ae1ef6e8c1951232d8f8edabf784f95.tar.gz"
+     "sha256" "9e6f8e40cf6bbe99b995119d75e63bacdf2c2b93c513d861a37e6562aad236d8" -}}
+{{ $mwg := dict
+     "url" "https://github.com/GoogleChrome/modern-web-guidance/archive/64a6d708f5a43f2cd3fde5d4d7db3905ba1bdf65.tar.gz"
+     "sha256" "defa0ff7694cf49ff9fd4c0f2bf430dfee04ed673c1426138e38ae8217e1bab8" -}}
+
+{{ $externals := dict -}}
+{{ if $claude -}}
+{{ $_ := set $externals ".claude/skills/chrome-extensions" (dict "from" $mwg "dir" "skills/chrome-extensions") -}}
+{{ $_ := set $externals ".local/share/modern-web-guidance/guides" (dict "from" $mwg "dir" "skills/modern-web-guidance/guides") -}}
+{{ end -}}
+{{ if $omp -}}
+{{ range list "animate" "animate-expo" "animation-performance" "animation-vocabulary" "apple-design" "ask-emil" "ask-sonner" "break-ui" "choreograph" "emil-design-eng" "find-animation-opportunities" "fix-layout-shift" "gestures" "improve-animations" "interrupt-ui" "learn-taste" "mobile-native" "pick-ui-library" "prototype" "remove-animations" "review-animations" "ui-research" "write-swift" -}}
+{{ $_ := set $externals (print ".omp/agent/skills/" .) (dict "from" $emil "dir" (print "skills/" .)) -}}
+{{ end -}}
+{{ end -}}
+
+{{ range $path, $external := $externals -}}
+["{{ $path }}"]
+    type = "archive"
+    url = "{{ $external.from.url }}"
+    include = ["*/{{ $external.dir }}/**"]
+    stripComponents = {{ add 1 (len (splitList "/" $external.dir)) }}
+    exact = true
+    refreshPeriod = "0"
+    ["{{ $path }}".checksum]
+        sha256 = "{{ $external.from.sha256 }}"
+{{ end -}}

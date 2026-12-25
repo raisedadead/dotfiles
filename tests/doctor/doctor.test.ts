@@ -171,7 +171,7 @@ Total issues: 0
   skip (~/.pi/agent/install/releases missing)
   clean
 
-[warn 5/7] dangling links (~/.bin, ~/.claude/skills, and rex and rig-copy of Oh My Pi and Pi)
+[warn 5/7] dangling links (~/.bin, ~/.claude/skills, and the linked skills of Oh My Pi and Pi)
   clean
 
 [warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)
@@ -491,6 +491,8 @@ test.each([
   [".pi/agent/skills/rex", "../../../../.claude/skills/rex/SKILL.md"],
   [".omp/agent/skills/rig-copy", "../../../../.claude/skills/rig-copy/SKILL.md"],
   [".pi/agent/skills/rig-copy", "../../../../.claude/skills/rig-copy/SKILL.md"],
+  [".omp/agent/skills/web-guidance", "../../../../.claude/skills/web-guidance/SKILL.md"],
+  [".omp/agent/skills/chrome-extensions", "../../../../.claude/skills/chrome-extensions/SKILL.md"],
 ])("the skill link in ~/%s to a missing Claude copy warns", (dir, target) => {
   mkdirSync(join(home, dir), { recursive: true });
   link(target, join(home, dir, "SKILL.md"));

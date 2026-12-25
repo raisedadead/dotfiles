@@ -54,3 +54,4 @@
 .pi/agent/extensions/workspace.ts
 .pi/agent/extensions/guard
 .pi/agent/extensions/lib
+.omp/agent/skills/modern-web-guidance

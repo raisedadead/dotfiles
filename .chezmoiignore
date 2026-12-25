@@ -91,6 +91,37 @@ tests
 !.omp/agent/skills/rex
 .omp/agent/skills/rex/*
 !.omp/agent/skills/rex/SKILL.md
+!.omp/agent/skills/animate
+!.omp/agent/skills/animate-expo
+!.omp/agent/skills/animation-performance
+!.omp/agent/skills/animation-vocabulary
+!.omp/agent/skills/apple-design
+!.omp/agent/skills/ask-emil
+!.omp/agent/skills/ask-sonner
+!.omp/agent/skills/break-ui
+!.omp/agent/skills/choreograph
+!.omp/agent/skills/chrome-extensions
+.omp/agent/skills/chrome-extensions/*
+!.omp/agent/skills/chrome-extensions/SKILL.md
+!.omp/agent/skills/chrome-extensions/references
+!.omp/agent/skills/emil-design-eng
+!.omp/agent/skills/find-animation-opportunities
+!.omp/agent/skills/fix-layout-shift
+!.omp/agent/skills/gestures
+!.omp/agent/skills/improve-animations
+!.omp/agent/skills/interrupt-ui
+!.omp/agent/skills/learn-taste
+!.omp/agent/skills/mobile-native
+!.omp/agent/skills/modern-web-guidance
+!.omp/agent/skills/pick-ui-library
+!.omp/agent/skills/prototype
+!.omp/agent/skills/remove-animations
+!.omp/agent/skills/review-animations
+!.omp/agent/skills/ui-research
+!.omp/agent/skills/write-swift
+!.omp/agent/skills/web-guidance
+.omp/agent/skills/web-guidance/*
+!.omp/agent/skills/web-guidance/SKILL.md
 {{- end }}
 {{- if not (and $policy (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath .chezmoi.sourceDir "dot_claude/shared/CORE.md"))) }}
 .pi

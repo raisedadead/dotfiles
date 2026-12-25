@@ -8,10 +8,11 @@ Follow the order. A design skill that you read after the code exists can only cr
 
 ## First-party skills
 
-They are in `dot_claude/skills/`, and the description of each skill says what it does. Two need a note:
+They are in `dot_claude/skills/`, and the description of each skill says what it does. Three need a note:
 
 - `rig-plan` writes a plan and gets it checked. When the work needs more than one session, `dossier:plan` drives the plan.
 - `rig-secrets` holds the steps for a 1Password item. Read it before the first `op` call.
+- `web-guidance` reads the pinned web platform guides. See [Outside skills](ARCHI.md#outside-skills).
 
 ## Vendor skills
 
@@ -59,5 +60,6 @@ Use `security-review` for authentication, user input, a webhook or a new depende
 - `dossier:ship` lands a dossier, and `dossier:close` ends it. A check that waits for a trial does not hold it open: it is a dated line in the open-work list.
 - For UI work, such as a component, a dashboard or motion, load the narrow `emil:*` skill. If none fits, load `emil:emil-design-eng`.
 - For the visual design of a whole page or site, load `taste-skill:design-taste-frontend`. For its copy, load `taste-skill:taste-copywriting`.
+- For a web platform feature in HTML, CSS or client-side JavaScript, `web-guidance` gives the facts beside the skill that drives. For a Chrome extension, load `chrome-extensions`.
 
 If no recipe applies, do the work.
