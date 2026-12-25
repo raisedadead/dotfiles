@@ -164,8 +164,8 @@ rex.action{
       local bl = rex.call("session.list_blocks", { session_id = sid })
       for _, b in ipairs(bl and bl.blocks or {}) do
         local bid, label = b.block_id, b.label or ""
-        if label:match("^popup:") then
-          if restored(sid, bid) and at_prompt(sid, bid) and reap(sid, bid) then
+        if label:match("^app:") or label:match("^popup:") and restored(sid, bid) then
+          if at_prompt(sid, bid) and reap(sid, bid) then
             closed[#closed + 1] = bid
           end
         elseif RELAUNCH[label] and restored(sid, bid) and at_prompt(sid, bid) then

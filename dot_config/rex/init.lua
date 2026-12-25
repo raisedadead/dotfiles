@@ -5,6 +5,7 @@ require("pickers")
 require("agents")
 require("beside")
 require("rextree")
+require("dossiers")
 require("keys")
 
 local STATE = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")

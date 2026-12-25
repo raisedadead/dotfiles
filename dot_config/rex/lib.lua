@@ -42,6 +42,8 @@ function M.where(sid, window_id)
         zoomed = w.zoomed_block_id, labels = {}, floating = {}, layers = w.layers or {},
       }
       for _, l in ipairs(w.layers or {}) do
+        local split = l.kind == "tiled" and l.layout and l.layout.split
+        if split then here.root = split.split_id end
         for _, b in ipairs(l.blocks or {}) do
           here.labels[b.block_id] = b.label
           if l.kind ~= "tiled" then here.floating[b.block_id] = l end
