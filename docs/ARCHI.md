@@ -188,7 +188,7 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 
 `dot_agents/` links four pages into `~/.agents/`. Their text is in the private `dot_claude/shared/`, so this public repository holds only the links.
 
-- `CORE.md`: the tenets, then how to work with the operator. Claude Code and the main agent of Oh My Pi read all of it. Pi gets only the first section, "Tenets", and the last, "Words". The helpers of Oh My Pi do not load it; `WORKSPACE.md` sends them to "Words".
+- `CORE.md`: the tenets, then how to work with the operator. Claude Code and the main agent of Oh My Pi read all of it. Pi gets only the first section, "Tenets", the second, "Mine to decide", and the last, "Words". The helpers of Oh My Pi do not load it; `WORKSPACE.md` sends them to "Words".
 - `GIT.md`: the Git policy for commits, checks, review, landing and approval. Claude Code imports it. chezmoi copies it into the page of Pi and into `RULES.md` of Oh My Pi, which its helpers also read.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
@@ -197,12 +197,12 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 
 A rule of how to work holds for the three agents. To add or change one:
 
-1. Write it once, in the shared page that all the agents that need it read. The list above says who reads each page: only `GIT.md`, `WORKSPACE.md` and the "Tenets" and "Words" of `CORE.md` reach Pi, and only `GIT.md` is copied into the page of the Oh My Pi helpers.
+1. Write it once, in the shared page that all the agents that need it read. The list above says who reads each page: only `GIT.md`, `WORKSPACE.md` and the "Tenets", "Mine to decide" and "Words" of `CORE.md` reach Pi, and only `GIT.md` is copied into the page of the Oh My Pi helpers.
 1. When no shared page reaches an agent, write the rule on the page of that agent too, in the same change.
 1. Search the three agent directories, `docs/` and the first-party plugins for text that says otherwise, and correct it.
 1. Apply each changed page, so that the next session of each agent reads it.
 
-A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides, unless the operator asked for that rule (see [Private submodules](#private-submodules)). After a change to `GIT.md`, also apply `~/.omp/agent/RULES.md` and `~/.pi/agent/AGENTS.md`. After a change to the "Tenets" or "Words" of `CORE.md`, also apply `~/.pi/agent/AGENTS.md`.
+A rule about the tool, step or guard of one agent is on the page of that agent: `dot_claude/CLAUDE.md`, the files in `dot_omp/private_agent/`, or `dot_pi/agent/AGENTS.md.tmpl`. To change a shared page, another agent proposes the text, and the operator decides, unless the operator asked for that rule (see [Private submodules](#private-submodules)). After a change to `GIT.md`, also apply `~/.omp/agent/RULES.md` and `~/.pi/agent/AGENTS.md`. After a change to the "Tenets", "Mine to decide" or "Words" of `CORE.md`, also apply `~/.pi/agent/AGENTS.md`.
 
 Do not add `~/.agents/AGENTS.md`: Oh My Pi loads that path by itself.
 
@@ -226,6 +226,8 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 - A plugin hook runs outside the rig mod. Read the manifest and the hook registrations before you enable a plugin. To stop its hooks, disable the plugin in `enabledPlugins`.
 - The worktrunk plugin approves `EnterWorktree` outside the rig guard. This is an accepted gap.
 - `mcpServers` in `dot_claude/.settings.managed.json` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state.
+- A server that only some projects use, such as `sentry`, is not in that key. Add it in each such project with `claude mcp add --scope local --transport http <name> <url>`. That entry stays in `~/.claude.json`, on this machine only.
+- Each agent declares `atuin` and `superlogical`, the Rex documentation and feedback server, and needs its own sign-in to `superlogical`. The source holds the files of Claude Code, Oh My Pi, Pi and Antigravity. The entries of Codex and OpenCode are local.
 - To find MCP drift, run `chezmoi-claude-doctor` and read check 4. Do not use `chezmoi diff ~/.claude.json`. To test the connections, run `claude mcp list`.
 
 ### Rig metrics
@@ -247,13 +249,14 @@ The `cards` object counts the lines of `~/.local/state/jev/asks.jsonl` with the 
 - The due `A` lines of a project share one reminder, `Start Claude on <project>: <n> checks due`. The project name is the folder name without a leading dot.
 - The notes say how late the work is. For an `H` line, they then give the first `Why:` text under `### O<N>`, at most 120 characters. For a project, they give the title of each line. The last line is the source: `From your Mac's 9:00 check · <project> <ID>`, or `From your Mac's 9:00 check · <project> checks <ID>, <ID>`. The script finds its own reminders by this line.
 - The link of a reminder is a `claude-cli://` URL. It opens Claude Code in the project, with a short request typed and not sent. `remindctl` also shows it as the last line of the notes.
-- A tick means that you handled the work. At the next run, each line of that reminder that is still `later` and due gets `ds set <ID> next "ticked in Reminders <date>: check it, then close it" --who A`. Then the script deletes the reminder. A tick before the date of the line does not count. If `ds` fails, the ticked reminder stays and the next run tries again.
+- A tick means that you handled the work. At the next run, each line of that reminder that is still `later` and due gets `ds set <ID> next "ticked in Reminders <date>: check it, then close it" --who A`. For an `H` line, the text ends with `; was H`. Then the script deletes the reminder. A tick before the date of the line does not count. If `ds` fails, the ticked reminder stays and the next run tries again.
 - The script never completes a reminder. It deletes its own reminders that are not necessary, only for a project that it read with no problem.
 - A line `Check: <command>` under `### O<N>` in `## Notes` names a check. The line can have a list marker or an indent. The only allowed command is `rig-metrics`, with an optional number of days from 1 to 60. The script saves the output in `.scratchpad/checks/`.
 - A new reminder, or one with other IDs, is due at 09:30, or in 5 minutes after that time. With the same IDs, the due time and the alarm do not change.
 - Exit 1 means that a list, a line, a check, a tick or a `remindctl` call failed. A reminder `Fix the 9:00 check: <what failed>` then gives the paths. The script deletes it when nothing fails.
 - If the script cannot read the reminders, it writes nothing. If a `remindctl` call fails, a macOS notification also tells you to read the log. Exit 64 means a wrong argument.
 - `--dry-run` writes nothing, and prints each change that a run would make.
+- Known gap: the source line is the only proof that a reminder is from the script. A person who can write to the list `Reminders` can make a tick, so do not share that list. Two projects with the same folder name share their reminders.
 
 The script needs `/opt/homebrew/bin/remindctl`, access to Reminders, `~/.bin/ds` and the dossier plugin. To start the job after the first apply, run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.due-reminder.plist`. Check: `bun test ./tests/due-reminder`.
 

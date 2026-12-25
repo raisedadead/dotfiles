@@ -30,6 +30,7 @@ codex-marketplace openai-primary-runtime
 codex-mcp atuin
 codex-mcp computer-use
 codex-mcp node_repl
+codex-mcp superlogical
 codex-notify "/Users/mrugesh/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient", "turn-ended"
 codex-plugin browser@openai-bundled
 codex-plugin code-review@openai-bundled

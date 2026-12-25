@@ -36,7 +36,6 @@
     "catppuccin-icons": true,
     "env": true,
     "html": true,
-    "mcp-server-context7": true,
     "mdx": true,
     "nginx": true,
     "terraform": true,
