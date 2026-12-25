@@ -7,7 +7,7 @@ import {
   isShell,
   promptLine,
   repeatKey,
-} from "../../dot_claude/skills/cmd-watch-pane/scripts/executable_watch-pane.ts";
+} from "../../dot_claude/skills/cmd-watch/scripts/executable_watch-pane.ts";
 
 test("cleanLine drops colour, title and cursor sequences", () => {
   expect(cleanLine("\x1b[31mfatal:\x1b[0m [web1]")).toBe("fatal: [web1]");

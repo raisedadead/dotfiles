@@ -3,6 +3,7 @@
 .agents/skills/rig-copy
 .claude/skills/cmd-git-rules
 .claude/skills/cmd-monitor-pane
+.claude/skills/cmd-watch-pane
 .claude/skills/cmd-kernel-audit
 .claude/skills/cmd-scratchpad-audit
 .claude/skills/cmd-plan
