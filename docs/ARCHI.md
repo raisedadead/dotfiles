@@ -347,6 +347,20 @@ The app writes these items when it starts, and it has no setting to stop this ([
 
 [agent-additions.txt](agent-additions.txt) approves the Claude skill and the whole Codex rules file, so the doctor does not show a later rule in that file.
 
+## Test browsers
+
+Use ego lite or Playwright to test a page in a real browser. Do not start a Puppeteer browser by hand on this Mac. No setting or guard blocks an install.
+
+| Tool       | Browser folder                   | What an install downloads                                            |
+| ---------- | -------------------------------- | -------------------------------------------------------------------- |
+| Playwright | `~/Library/Caches/ms-playwright` | With `playwright install --only-shell`, no full Chrome for Testing   |
+| Puppeteer  | `~/.cache/puppeteer`             | Full Chrome for Testing and the headless shell, on a package install |
+
+- The freeCodeCamp repository uses Puppeteer for its curriculum tests. `pnpm install` there downloads both browsers when the Puppeteer version changes.
+- To install the packages with no browser, run `PUPPETEER_SKIP_DOWNLOAD=true pnpm install`.
+- To find the full copies, run `ls -d ~/.cache/puppeteer/chrome ~/.omp/puppeteer`. You can delete these folders when no test uses them.
+- To run a Puppeteer test in a container, use `testbox` with the Debian package `chromium-headless-shell`. Set `PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-headless-shell` in the Dockerfile of the box.
+
 ## Operator tools
 
 | Tool                          | Purpose                                                                        |
