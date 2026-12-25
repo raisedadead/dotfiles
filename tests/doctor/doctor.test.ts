@@ -171,7 +171,7 @@ Total issues: 0
   skip (~/.pi/agent/install/releases missing)
   clean
 
-[warn 5/7] dangling links (~/.bin, ~/.claude/skills, and rex and rig-copy in ~/.agents/skills)
+[warn 5/7] dangling links (~/.bin, ~/.claude/skills, and rex and rig-copy of Oh My Pi and Pi)
   clean
 
 [warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)
@@ -486,11 +486,16 @@ test("a skill link to a missing skill warns", () => {
   ]);
 });
 
-test.each(["rex", "rig-copy"])("the shared %s skill link to a missing Claude copy warns", skill => {
-  mkdirSync(join(home, ".agents", "skills", skill), { recursive: true });
-  link(`../../../.claude/skills/${skill}/SKILL.md`, join(home, ".agents", "skills", skill, "SKILL.md"));
+test.each([
+  [".omp/agent/skills/rex", "../../../../.claude/skills/rex/SKILL.md"],
+  [".pi/agent/skills/rex", "../../../../.claude/skills/rex/SKILL.md"],
+  [".omp/agent/skills/rig-copy", "../../../../.claude/skills/rig-copy/SKILL.md"],
+  [".pi/agent/skills/rig-copy", "../../../../.claude/skills/rig-copy/SKILL.md"],
+])("the skill link in ~/%s to a missing Claude copy warns", (dir, target) => {
+  mkdirSync(join(home, dir), { recursive: true });
+  link(target, join(home, dir, "SKILL.md"));
   expect(section(run().out, "[warn 5/7]").split("\n").slice(1)).toEqual([
-    `  WARN: ~/.agents/skills/${skill}/SKILL.md points to a missing ../../../.claude/skills/${skill}/SKILL.md; reinstall the target or run its setup command`,
+    `  WARN: ~/${dir}/SKILL.md points to a missing ${target}; reinstall the target or run its setup command`,
   ]);
 });
 

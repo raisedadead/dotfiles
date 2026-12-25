@@ -906,7 +906,8 @@ function checkAiReleases(): number {
 
 function checkLinks(): number {
   let rc = 0;
-  for (const dir of [`${S.home}/.bin`, `${S.claudeDir}/skills`, `${S.home}/.agents/skills/rex`, `${S.home}/.agents/skills/rig-copy`]) {
+  const skillLinks = [".omp", ".pi"].flatMap(agent => ["rex", "rig-copy"].map(skill => `${agent}/agent/skills/${skill}`));
+  for (const dir of [`${S.home}/.bin`, `${S.claudeDir}/skills`, ...skillLinks.map(path => `${S.home}/${path}`)]) {
     for (const path of children(dir)) {
       if (!isLink(path) || existsSync(path)) continue;
       log(`  WARN: ${tilde(path)} points to a missing ${readlink(path)}; reinstall the target or run its setup command`);
@@ -1362,7 +1363,7 @@ function runChecks(): Checked {
     ["[warn 2/7] safeguard toggle (switchModelsOnFlag=false in source + live settings.json)", checkSafeguard],
     ["[warn 3/7] rig version gate (validate, type check and tests after a Claude Code update)", checkRigGate],
     ["[warn 4/7] AI release stores (Codex daemon and Pi keep at most two releases)", checkAiReleases],
-    ["[warn 5/7] dangling links (~/.bin, ~/.claude/skills, and rex and rig-copy in ~/.agents/skills)", checkLinks],
+    ["[warn 5/7] dangling links (~/.bin, ~/.claude/skills, and rex and rig-copy of Oh My Pi and Pi)", checkLinks],
     ["[warn 6/7] agent additions (Claude and Codex items outside the source and docs/agent-additions.txt)", checkAdditions],
     ["[warn 7/7] Rex skill and hook (source vs rex skill setup)", checkRex],
   ] as const;

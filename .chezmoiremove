@@ -1,4 +1,6 @@
 .agents/HABITS.md
+.agents/skills/rex
+.agents/skills/rig-copy
 .claude/skills/cmd-git-rules
 .claude/skills/cmd-monitor-pane
 .claude/skills/cmd-kernel-audit

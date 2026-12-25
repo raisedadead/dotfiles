@@ -24,6 +24,14 @@ install.sh
 !.pi/agent/agents
 !.pi/agent/extensions
 !.pi/agent/themes
+!.pi/agent/skills
+.pi/agent/skills/*
+!.pi/agent/skills/rig-copy
+.pi/agent/skills/rig-copy/*
+!.pi/agent/skills/rig-copy/SKILL.md
+!.pi/agent/skills/rex
+.pi/agent/skills/rex/*
+!.pi/agent/skills/rex/SKILL.md
 .claude.*-*
 .omp.*-*
 .claude/mods/*/src
@@ -75,6 +83,14 @@ tests
 !.omp/agent/extensions/rex/receipt.ts
 !.omp/agent/extensions/supervisor.ts
 !.omp/agent/extensions/todo-reminder.ts
+!.omp/agent/skills
+.omp/agent/skills/*
+!.omp/agent/skills/rig-copy
+.omp/agent/skills/rig-copy/*
+!.omp/agent/skills/rig-copy/SKILL.md
+!.omp/agent/skills/rex
+.omp/agent/skills/rex/*
+!.omp/agent/skills/rex/SKILL.md
 {{- end }}
 {{- if not (and $policy (stat (joinPath .chezmoi.sourceDir "dot_pi/agent/AGENTS.md.tmpl")) (stat (joinPath .chezmoi.sourceDir "dot_claude/shared/CORE.md"))) }}
 .pi
@@ -108,8 +124,6 @@ Library
 .agents/GIT.md
 .agents/JOB.md
 .agents/WORKSPACE.md
-.agents/skills/rex
-.agents/skills/rig-copy
 .bin/pi
 .claude
 .claude.json

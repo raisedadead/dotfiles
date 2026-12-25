@@ -6,9 +6,6 @@
       ],
       "command": "/opt/homebrew/bin/atuin",
       "disabled": false
-    },
-    "superlogical": {
-      "serverUrl": "https://www.superlogical.com/rex/community-mcp"
     }
   }
 }

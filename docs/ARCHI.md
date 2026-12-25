@@ -193,7 +193,11 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 - `JOB.md`: the job steps that `rig-worktree` prints.
 - `WORKSPACE.md`: the scratch folder, the open-work list and the handoff format, read by Claude Code, Oh My Pi and Pi.
 
-`dot_agents/` also links the skill `rig-copy` into `~/.agents/skills/`. It holds the rules for a text that a person must act on away from the chat, such as a reminder or an alert. Its source is `dot_claude/skills/rig-copy/`. Claude Code reads it from `~/.claude/skills`, and Oh My Pi and Pi read it through the link.
+The skill `rig-copy` holds the rules for a text that a person must act on away from the chat, such as a reminder or an alert. Its source is `dot_claude/skills/rig-copy/`. Claude Code reads it from `~/.claude/skills`. Oh My Pi and Pi read it, and the [Rex stub](SKILLS.md#vendor-skills) `rex`, through links in their own skill folders, `~/.omp/agent/skills/` and `~/.pi/agent/skills/`, which `dot_omp` and `dot_pi` hold. Each link points to the copy in `~/.claude/skills`, so the doctor's refresh of the Rex stub covers it.
+
+Do not link either skill into `~/.agents/skills`: Codex and Antigravity read that folder. `rex skill setup --agent codex` writes its own `~/.agents/skills/rex` there. [.chezmoiremove](../.chezmoiremove) names that path, so the next full apply asks before it removes Rex's file, and without a terminal that apply fails.
+
+Codex and Antigravity stay in this repository with their own files and follow its structure. They inherit no rule, skill, server or guard from Claude Code, Oh My Pi or Pi.
 
 A rule of how to work holds for the three agents. To add or change one:
 
@@ -227,7 +231,7 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 - The worktrunk plugin approves `EnterWorktree` outside the rig guard. This is an accepted gap.
 - `mcpServers` in `dot_claude/.settings.managed.json` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state.
 - A server that only some projects use, such as `sentry`, is not in that key. Add it in each such project with `claude mcp add --scope local --transport http <name> <url>`. That entry stays in `~/.claude.json`, on this machine only.
-- Each agent declares `atuin` and `superlogical`, the Rex documentation and feedback server, and needs its own sign-in to `superlogical`. The source holds the files of Claude Code, Oh My Pi, Pi and Antigravity. The entries of Codex and OpenCode are local.
+- Claude Code, Oh My Pi and Pi each declare `atuin` and `superlogical`, the Rex documentation and feedback server, and each needs its own sign-in to `superlogical`. The source holds these three files and the [Antigravity](#antigravity-cli) file, which declares only `atuin`. The entries of Codex and OpenCode are local.
 - To find MCP drift, run `chezmoi-claude-doctor` and read check 4. Do not use `chezmoi diff ~/.claude.json`. To test the connections, run `claude mcp list`.
 
 ### Rig metrics
@@ -283,8 +287,7 @@ Check: [G2](MAINTENANCE.md#g2-job-scripts).
 - "Git steps in omp" in `dot_omp/private_agent/private_RULES.md.tmpl` says how Oh My Pi does the steps of the [Git policy](#shared-agent-pages). If `dot_claude/shared/GIT.md` is absent, chezmoi ignores all of `.omp`.
 - Homebrew owns the `omp` binary.
 - `dot_omp/private_agent/.config.managed.yml` owns the managed settings. `modify_private_config.yml` merges them into `~/.omp/agent/config.yml` on macOS and keeps the other settings.
-- Model routing, credentials, consent state, sessions and installed plugins stay local. Neither `.omp` nor `agent` is an exact directory.
-- `~/.agents/skills/rex/SKILL.md` is the Rex stub that Pi, Codex, OpenCode and Antigravity read. It is a link to `~/.claude/skills/rex/SKILL.md`, so the doctor's refresh of the Claude copy covers it.
+- Model routing, credentials, consent state, sessions and installed plugins stay local. None of `.omp`, `agent` and `skills` is an exact directory: `~/.omp/agent/skills` holds skills that the source does not own.
 
 ## Pi
 
@@ -296,7 +299,7 @@ If `CORE.md` or `GIT.md` is absent from `dot_claude/shared/`, chezmoi ignores al
 
 `agy` is the terminal agent of Google Antigravity. Homebrew owns the binary (cask `antigravity-cli`) and turns off its self-update. To upgrade it, run `brew upgrade --cask antigravity-cli`, not `agy update`.
 
-It is outside the rig: it has no guard, and the [shared agent pages](#shared-agent-pages) and the rule to keep the three agents consistent do not cover it. To keep it so, do not put or link a shared page where `agy` loads rules: an `AGENTS.md` or a `GEMINI.md` in `~/.gemini` or `~/.gemini/config`, the folder `~/.gemini/config/rules/`, or the `rules/` folder of a plugin.
+It is outside the rig, as [Shared agent pages](#shared-agent-pages) says, and the rule to keep the three agents consistent does not cover it. To keep it so, do not put or link a shared page where `agy` loads rules: an `AGENTS.md` or a `GEMINI.md` in `~/.gemini` or `~/.gemini/config`, the folder `~/.gemini/config/rules/`, or the `rules/` folder of a plugin.
 
 - `private_dot_gemini/private_config/private_mcp_config.json` owns the MCP servers, on macOS only. `agy mcp` and `atuin setup` write the target. Capture such a change with `chezmoi re-add ~/.gemini/config/mcp_config.json`, and read the source diff before the commit. Do not capture a server that has a token in `env`, `headers` or `args`: this repository is public.
 - `~/.gemini/antigravity-cli/settings.json` stays local, because `agy` keeps its trusted folders there. The sign-in is in the macOS keychain. Conversations, logs and caches also stay local.
@@ -327,4 +330,4 @@ The app writes these items when it starts, and it has no setting to stop this ([
 | `dotfiles-privatize.sh <dir>` | Moves a source directory to a [private submodule](#private-submodules)         |
 | `pkill`, `pgrep`              | Refuse an option that follows the pattern                                      |
 
-The doctor runs at each new Claude Code session start, and the statusline shows the warning count. Outside this repository, it checks only the agent additions. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills`, `~/.agents/skills/rex` or `~/.agents/skills/rig-copy` to a missing file. It detects an item after the write and does not block it.
+The doctor runs at each new Claude Code session start, and the statusline shows the warning count. Outside this repository, it checks only the agent additions. It warns about each agent addition that the source and [agent-additions.txt](agent-additions.txt) do not hold. It also warns about a link in `~/.bin`, `~/.claude/skills`, or the `rex` and `rig-copy` folders in `~/.omp/agent/skills` and `~/.pi/agent/skills`, to a missing file. It detects an item after the write and does not block it.
