@@ -321,7 +321,7 @@ To move a pin:
 
 GitHub builds an archive on request, so its checksum can change for the same commit. chezmoi then stops with a checksum error before it changes a file. Compare the files in the new archive with that commit before you write a new checksum.
 
-`ego-browser` is the accepted exception, with no pin and no review: the [ego lite](#ego-lite) app rewrites it and has no off switch, and it is the only general browser of the agents.
+`ego-browser` is the accepted exception, with no pin and no review: the [ego lite](#ego-lite) app rewrites it and has no off switch.
 
 ## Antigravity CLI
 
@@ -335,7 +335,7 @@ It is outside the rig, as [Shared agent pages](#shared-agent-pages) says, and th
 
 ## ego lite
 
-ego lite is the default browser of Claude Code and Oh My Pi. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command, as the last choice and only after the operator approves the steps ("Command line first" in `CORE.md`). No guard enforces this rule.
+ego lite is the browser that an agent and the operator use together. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command. [Test browsers](#test-browsers) says when.
 
 The app writes these items when it starts, and it has no setting to stop this ([citrolabs/ego-lite#428](https://github.com/citrolabs/ego-lite/issues/428)). It replaces other content at the skill paths, so do not put your own skill there. The source does not hold these items.
 
@@ -349,7 +349,16 @@ The app writes these items when it starts, and it has no setting to stop this ([
 
 ## Test browsers
 
-Use ego lite or Playwright to test a page in a real browser. Do not start a Puppeteer browser by hand on this Mac. No setting or guard blocks an install.
+Agents pick the browser by who acts in the page:
+
+- Playwright, when code can do the work alone: a check, a test, a screenshot or an automation.
+- ego lite, when the operator must act in the same page: a sign-in, a 2FA code, a payment or a delete.
+
+A page that this Mac serves needs no approval. A tunnel to another host is not such a page. For any other site, the operator first approves the steps. The rule is "Command line first" in `CORE.md`, and no guard enforces it. Do not start a Puppeteer browser by hand on this Mac. No setting or guard blocks an install.
+
+`playwright-cli` starts the Google Chrome app by default, and this Mac does not have it. `PLAYWRIGHT_MCP_CONFIG` in `.zshenv` names `~/.config/playwright-cli/config.json`, which selects the headless shell. After an update of `playwright-cli`, run `PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright-cli install-browser chromium-headless-shell`.
+
+An install of a Playwright browser also removes each browser that no installed copy of Playwright needs. To keep them, set `PLAYWRIGHT_SKIP_BROWSER_GC=1` for that command.
 
 | Tool       | Browser folder                   | What an install downloads                                            |
 | ---------- | -------------------------------- | -------------------------------------------------------------------- |
