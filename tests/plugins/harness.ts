@@ -220,6 +220,10 @@ case "$1 $2 $3" in
 "plugin marketplace add")
   repo="\${4%#*}"; ref="\${4##*#}"; name="\${repo#*/}"; clone="$HOME/.claude/plugins/marketplaces/$name"
   source='{source: "github", repo: $p, ref: $r}'
+  if ! jq -e --arg n "$name" --arg p "$repo" --arg r "$ref" ".extraKnownMarketplaces[\\$n] | . == null or .source == $source" "$settings" > /dev/null; then
+    echo "Failed to add marketplace: Cannot add marketplace \\"$name\\": its source doesn't match its extraKnownMarketplaces entry in user or managed settings; add it from the source that entry lists, or change the entry." >&2
+    exit 1
+  fi
   [[ -f "$known" ]] || echo '{}' > "$known"
   rewrite "$settings" --arg n "$name" --arg p "$repo" --arg r "$ref" ".extraKnownMarketplaces[\\$n].source = $source"
   rewrite "$known" --arg n "$name" --arg p "$repo" --arg r "$ref" ".[\\$n].source = $source"

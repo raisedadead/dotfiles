@@ -57,11 +57,14 @@ const all = () => {
   return run(fx, "all");
 };
 
+const applied = (markets: Record<string, unknown>) => json(join(fx.claude, "settings.json"), { ...settings(), extraKnownMarketplaces: markets });
+
 const moving = () => {
   const market = clonedMarket(fx.home, "m", [{ name: "p", source: "./p" }], { "p/a.txt": "old" });
   const next = commit(fx.home, market.upstream, { "p/a.txt": "new" });
   installs(fx, { "p@m": install(fx, "m", "p", "old") });
   live(fx.home, { m: market.pin }, { "p@m": true });
+  applied(pins({ m: next }));
   return { ...market, next };
 };
 
@@ -74,7 +77,7 @@ describe("a landed pin", () => {
     expect(added()).toEqual([`${fx.home}|plugin marketplace add x/m#${next}`]);
     expect(section(r.out, "MOVE", "UPDATE")).toBe(`MOVE\n  move: m from ${pin} to ${next}\n`);
     expect(git(fx.home, clone, "rev-parse", "HEAD")).toBe(next);
-    expect(settings().extraKnownMarketplaces.m.source.ref).toBe(next);
+    expect(known().m.source.ref).toBe(next);
     expect(r.out).toContain("; reviewed 2026-12-24");
   });
 
@@ -97,6 +100,7 @@ describe("a landed pin", () => {
 
   test("with nothing to move makes no marketplace add call", () => {
     const { pin } = moving();
+    applied(pins({ m: pin }));
     land(fx.home, { extraKnownMarketplaces: pins({ m: pin }) }, { m: reviewed(pin) });
     const r = all();
     expect(r.code).toBe(0);
@@ -105,10 +109,10 @@ describe("a landed pin", () => {
   });
 
   test.each<[string, (state: ReturnType<typeof moving>) => void]>([
-    ["settings.json", ({ pin }) => json(join(fx.claude, "settings.json"), { ...settings(), extraKnownMarketplaces: pins({ m: pin }) })],
-    ["known_marketplaces.json", ({ pin }) => json(join(fx.plugins, "known_marketplaces.json"), pins({ m: pin }))],
-    ["the clone", ({ clone, pin }) => git(fx.home, clone, "checkout", "-q", pin)],
-  ])("runs marketplace add when only %s is on another commit", (_, fall) => {
+    ["settings.json has no entry", () => applied({})],
+    ["known_marketplaces.json is on another commit", ({ pin }) => json(join(fx.plugins, "known_marketplaces.json"), pins({ m: pin }))],
+    ["the clone is on another commit", ({ clone, pin }) => git(fx.home, clone, "checkout", "-q", pin)],
+  ])("runs marketplace add when only %s", (_, fall) => {
     const state = moving();
     live(fx.home, { m: state.next }, { "p@m": true });
     git(fx.home, state.clone, "fetch", "-q");
@@ -130,16 +134,41 @@ describe("a landed pin", () => {
     expect(changes()).toEqual(added());
   });
 
-  test("whose marketplace add fails is refused", () => {
+  test.each([
+    ["on stderr", "echo Adding; printf 'no route\\033[0m\\n\\n' >&2", ": no route\\u{1b}[0m"],
+    ["on stdout", "printf 'Adding\\n  no route  \\n \\n'", ": no route"],
+    ["nowhere", ":", ""],
+  ])("whose marketplace add fails with a reason %s is refused with that reason", (_, print, why) => {
     const { next } = moving();
-    claudeCli(fx, '[[ "$3" == add ]] && exit 1');
+    claudeCli(fx, `[[ "$3" == add ]] && { ${print}; exit 1; }`);
     land(fx.home, { extraKnownMarketplaces: pins({ m: next }) }, { m: reviewed(next) });
     const r = all();
     expect(r.code).toBe(1);
-    expect(r.err).toBe("REFUSING m: its marketplace add failed\n");
+    expect(r.err).toBe(`REFUSING m: its marketplace add failed${why}\n`);
   });
 
-  test("whose settings entry stays on the old commit is refused", () => {
+  const repoPin = (repo: string, ref?: string) => ({ m: { source: { source: "github", repo, ...(ref && { ref }) } } });
+  test.each<[string, (state: ReturnType<typeof moving>) => Record<string, unknown>, (state: ReturnType<typeof moving>) => string]>([
+    ["the old commit", ({ pin }) => repoPin("x/m", pin), ({ pin }) => `the old pin x/m#${pin}`],
+    ["another repo", ({ next }) => repoPin("y/m", next), ({ next }) => `the old pin y/m#${next}`],
+    ["no commit", () => repoPin("x/m"), () => "an entry with no pin"],
+  ])("whose settings entry names %s is refused before marketplace add", (_, entry, held) => {
+    const state = moving();
+    const { next } = state;
+    applied(entry(state));
+    const before = settings();
+    land(fx.home, { enabledPlugins: { "p@m": true }, extraKnownMarketplaces: pins({ m: next }) }, { m: reviewed(next) });
+    const r = all();
+    expect(r.code).toBe(1);
+    expect(r.err).toBe(`REFUSING m: settings.json holds ${held(state)}, not x/m#${next}: apply ~/.claude/settings.json, then run all again\n`);
+    expect(changes()).toEqual([]);
+    expect(settings()).toEqual(before);
+    applied(pins({ m: next }));
+    expect(all().code).toBe(0);
+    expect(known().m.source.ref).toBe(next);
+  });
+
+  test("whose known entry stays on the old commit is refused", () => {
     const { pin, next } = moving();
     claudeCli(fx, `[[ "$3" == add ]] && { git -C "$HOME/.claude/plugins/marketplaces/m" fetch -q; git -C "$HOME/.claude/plugins/marketplaces/m" checkout -q ${next}; exit 0; }`);
     land(fx.home, { extraKnownMarketplaces: pins({ m: next }) }, { m: reviewed(next) });
@@ -150,6 +179,7 @@ describe("a landed pin", () => {
   test("whose manifest takes the name of the first-party marketplace is refused before marketplace add", () => {
     const { upstream } = moving();
     const next = commit(fx.home, upstream, { ".claude-plugin/marketplace.json": JSON.stringify({ name: MINE, plugins: [{ name: "p", source: "./p" }] }) });
+    applied(pins({ m: next }));
     land(fx.home, { extraKnownMarketplaces: pins({ m: next }) }, { m: reviewed(next) });
     const r = all();
     expect(r.code).toBe(1);
@@ -169,6 +199,7 @@ describe("a landed pin", () => {
   test("whose commit cannot be read is refused before marketplace add", () => {
     moving();
     const gone = "f".repeat(40);
+    applied(pins({ m: gone }));
     land(fx.home, { extraKnownMarketplaces: pins({ m: gone }) }, { m: reviewed(gone) });
     const r = all();
     expect(r.code).toBe(1);
@@ -345,6 +376,7 @@ describe("the enabled flags", () => {
 describe("report", () => {
   test("names a landed pin that this Mac does not have yet, and changes nothing", () => {
     const { pin, next } = moving();
+    applied(pins({ m: pin }));
     land(fx.home, { extraKnownMarketplaces: pins({ m: next }) }, { m: reviewed(next) });
     lsRemote(fx, "exit 128");
     const r = run(fx, "report");

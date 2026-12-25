@@ -228,7 +228,7 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 ### Plugins and MCP
 
 - First-party plugin source is `~/DEV/rd/claude-code-plugins`. Resolve a deployed file from `installPath` in `~/.claude/plugins/installed_plugins.json`.
-- The skill `cmd-plugins` updates and installs plugins and [outside skills](#outside-skills). `dot_claude/.plugins/` holds its review records and the findings that the operator accepted. chezmoi deploys nothing from that folder. The skill takes each pin from the `dot_claude` commit on GitHub, so a pin change works only after it lands. `dot_claude/workflows/plugin-check.js` is its check workflow.
+- The skill `cmd-plugins` updates and installs plugins and [outside skills](#outside-skills). `dot_claude/.plugins/` holds its review records and the findings that the operator accepted. chezmoi deploys nothing from that folder. The skill takes each pin from the `dot_claude` commit on GitHub, so a pin change works only after it lands and `~/.claude/settings.json` is applied. `dot_claude/workflows/plugin-check.js` is its check workflow.
 - A plugin hook runs outside the rig mod. Read the manifest and the hook registrations before you enable a plugin. To stop its hooks, disable the plugin in `enabledPlugins`.
 - The worktrunk plugin approves `EnterWorktree` outside the rig guard. This is an accepted gap.
 - `mcpServers` in `dot_claude/.settings.managed.json` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state.
