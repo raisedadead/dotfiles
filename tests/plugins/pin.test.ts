@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type CheckSource,
@@ -61,7 +61,16 @@ const records = () => readFileSync(join(worktree, RECORDS), "utf8");
 const pin = (...args: string[]) => run(fx, "pin", worktree, "--out", out(), ...args);
 
 type Rows = Partial<Record<"move" | "ask" | "hold", Pick<CheckSource, "name" | "next" | "plugin" | "skill">[]>>;
-const result = (rows: Rows) => writeFileSync(join(out(), "result.json"), JSON.stringify({ move: [], ask: [], hold: [], ...rows }));
+const findingsFiles = (): string[] => read(join(out(), "check.json")).sources.map(({ findingsFile }: CheckSource) => findingsFile);
+const result = (rows: Rows) => {
+  for (const path of findingsFiles()) writeFileSync(path, "no findings\n");
+  writeFileSync(join(out(), "result.json"), JSON.stringify({ move: [], ask: [], hold: [], ...rows }));
+};
+const LOSSES: [string, (path: string) => void][] = [
+  ["absent", (path) => rmSync(path)],
+  ["empty", (path) => writeFileSync(path, "")],
+];
+const refusal = (name: string, path: string) => `STOPPED: ${name} has no findings file at ${path}, so nothing was written: check that source again.\n`;
 
 const checked = (entry: Record<string, unknown> = {}) => {
   const { pin: old, upstream } = clonedMarket(fx.home, "m", [{ name: "p", source: "./p" }], { "p/a.txt": "x" });
@@ -128,6 +137,40 @@ describe("pin", () => {
     expect(r.code).toBe(1);
     expect(r.err).toContain(`STOPPED: ${why}`);
     expect([managed(), records()]).toEqual([settings, notes]);
+  });
+
+  describe.each<[string, string[], "move" | "ask" | "hold"]>([
+    ["a moved source", ["m"], "move"],
+    ["a ruled source", ["--ruled", "m"], "ask"],
+    ["a held source", ["--held", "m"], "hold"],
+  ])("%s", (_, args, list) => {
+    test.each(LOSSES)("is refused when its findings file is %s, and nothing is written", (_, lose) => {
+      const { next } = checked();
+      const before = [managed(), records()];
+      result({ [list]: [{ name: "m", next }] });
+      const [path] = findingsFiles();
+      lose(path);
+      expect(pin(...args)).toEqual({ code: 1, out: "", err: refusal("m", path) });
+      expect([managed(), records()]).toEqual(before);
+    });
+  });
+
+  test("a new check removes the findings of the last one", () => {
+    const { next } = checked();
+    result({ move: [{ name: "m", next }] });
+    const [path] = findingsFiles();
+    check(fx);
+    expect(existsSync(path)).toBe(false);
+  });
+
+  test("--held needs no findings file for a source that check could not read", () => {
+    const { next, before } = checked();
+    const saved = join(out(), "check.json");
+    result({});
+    rmSync(findingsFiles()[0]);
+    writeFileSync(saved, JSON.stringify({ ...read(saved), sources: [], unread: [{ name: "m", next, why: "w" }] }));
+    expect(pin("--held", "m")).toMatchObject({ code: 0, err: "" });
+    expect(read(join(worktree, RECORDS)).m).toEqual({ ...before.m, held: next });
   });
 
   test("refuses with no saved result", () => {
@@ -207,6 +250,7 @@ describe("pin", () => {
     const next = second();
     const before = [managed(), records()];
     result({ hold: [{ name: "m", next, plugin: "q" }] });
+    rmSync(findingsFiles()[0]);
     expect(pin("--held", "m")).toEqual({ code: 0, err: "", out: "not written: m is new, so there is no old commit to keep\n" });
     expect([managed(), records()]).toEqual(before);
   });
