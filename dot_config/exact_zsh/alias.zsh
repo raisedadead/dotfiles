@@ -30,6 +30,7 @@ alias gut="git"
 # Other aliases
 #----------------------------
 alias celar="clear"
+can_haz claude && alias claude-cm="CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 claude"
 
 #----------------------------
 # LazyGit
