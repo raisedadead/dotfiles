@@ -52,7 +52,7 @@ CLAUDE_DEFAULTS = ["meta+p", "meta+o", "meta+t", "meta+w", "meta+up", "meta+down
 ALLOWED = {
     "zsh run-help", "zsh down-case-word", "zsh up-case-word", "zsh self-insert-unmeta", "zsh _bash_complete-word",
     "zsh get-line", "zsh spell-word", "zsh accept-and-hold", "zsh which-command",
-    "claude meta+o", "nvim <M-h>", "nvim <M-r>", "zsh kill-word", "nvim <M-d>",
+    "claude meta+o", "nvim <M-h>", "nvim <M-r>", "zsh kill-word", "nvim <M-d>", "nvim <M-m>",
 }
 
 def canon(mods, key):
@@ -143,7 +143,7 @@ one_key() { printf '{"bindings":[{"keys":["%s"]}]}' "$1"; }
 real_probes() {
 	grep -q 'zsh fzf-cd-widget' <<<"$(taken_keys "$(one_key alt+c)")" &&
 		grep -q 'nvim <M-C-W>' <<<"$(taken_keys "$(one_key ctrl+alt+w)")" &&
-		grep -q 'nvim <M-m>' <<<"$(taken_keys "$(one_key alt+m)")" &&
+		grep -q 'nvim <M-w>' <<<"$(taken_keys "$(one_key alt+w)")" &&
 		grep -q 'claude meta+i' <<<"$(taken_keys "$(one_key alt+i)")"
 }
 check "the conflict probe reads zsh, Neovim and Claude Code keys" real_probes
