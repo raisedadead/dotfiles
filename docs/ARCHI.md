@@ -216,7 +216,7 @@ Each project has one workspace: `<repo>/.scratchpad/` of the main checkout when 
 
 ### Worktrees and RTK
 
-A session starts in the main checkout and works in `wt` worktrees by full path. The branch form is `<type>/cc-<first 6 of session ID>-<topic>`. `dot_claude/RIG.md`, "Land a job", holds the steps back to the default branch.
+A session starts in the main checkout and works in `wt` worktrees by full path. `~/.agents/JOB.md` says when the agent asks the operator to type `/cd <worktree>`. The branch form is `<type>/cc-<first 6 of session ID>-<topic>`. `dot_claude/RIG.md`, "Land a job", holds the steps back to the default branch.
 
 Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main checkout. It also refuses a typed `!` command `git -C ~/<path>` (anthropics/claude-code#88550). In such a session, use `"$HOME/<path>"`.
 
