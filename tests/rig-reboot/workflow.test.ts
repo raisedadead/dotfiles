@@ -18,13 +18,13 @@ const input = (change: Json = {}) => ({
   end: "2001-01-08T00:00:00",
   batches: [[session("s1")]],
   setups: [setup()],
-  settled: [{ id: "S1", ruling: "made-up ruling" }],
+  past: [{ id: "S1", ruling: "made-up ruling", why: "made-up reason" }],
   lastRun: [],
   ...change,
 });
 const mark = (change: Json = {}) => ({ session: "s1", message: 4, kind: "correction", class: "other", paraphrase: "made-up problem", cause: "made-up cause", ...change });
 const readAll = (sessions: Json[], marks: Json[] = [mark()]) => ({ marks, read: sessions.map(({ id, to }) => ({ session: id, last: to, operator: 2 })) });
-const auditPoint = (change: Json = {}) => ({ title: "made-up audit", class: "other", file: "/made/up/rules.md", fact: "rules.md:1", guides: ["G1"], settled: "", ...change });
+const auditPoint = (change: Json = {}) => ({ title: "made-up audit", class: "other", file: "/made/up/rules.md", fact: "rules.md:1", guides: ["G1"], past: "", ...change });
 const judgePoint = (change: Json = {}) => ({
   title: "made-up point",
   answer: "vendor",
@@ -39,7 +39,7 @@ const judgePoint = (change: Json = {}) => ({
   test: "",
   ask: "none",
   skillCut: false,
-  settled: "",
+  past: "",
   ...change,
 });
 
@@ -59,7 +59,7 @@ const start = async (args: unknown, answers: Record<string, Answer> = {}) => {
     audit: () => ({ points: [auditPoint()], unread: [] }),
     judge: () => ({ points: [judgePoint()] }),
     "verify-web": (prompt) => ({ rulings: pointsOf(prompt).map(({ id }) => ({ id, holds: true, why: "w" })) }),
-    "verify-file": (prompt) => ({ rulings: pointsOf(prompt).map(({ id }) => ({ id, holds: true, why: "w", settled: "" })) }),
+    "verify-file": (prompt) => ({ rulings: pointsOf(prompt).map(({ id }) => ({ id, holds: true, why: "w", past: "" })) }),
   };
   const agent = async (prompt: string, options: Json) => {
     const role = options.label.split(":")[0];
@@ -144,7 +144,7 @@ test.each([
 describe("the two halves of the check", () => {
   const halves = async (answers: Record<string, Answer>, change: Json = {}) =>
     start(input(), { judge: () => ({ points: [judgePoint(change)] }), ...answers });
-  const ruling = (holds: boolean, why: string) => ({ points }: Json) => ({ rulings: points.map(({ id }: Json) => ({ id, holds, why, settled: "" })) });
+  const ruling = (holds: boolean, why: string) => ({ points }: Json) => ({ rulings: points.map(({ id }: Json) => ({ id, holds, why, past: "" })) });
 
   const entry = { id: "G1", url: "https://example.test/a", line: "advice" };
 
@@ -152,7 +152,7 @@ describe("the two halves of the check", () => {
     const { calls, result } = await halves({});
     const web = calls.find((c) => c.label === "verify-web:1")!;
     expect(pointsOf(web.prompt)).toEqual([{ id: "P1/G1", url: entry.url, line: entry.line }]);
-    for (const part of ["made-up change", "made-up ruling", "rules.md:1", "made-up problem"]) expect(web.prompt).not.toContain(part);
+    for (const part of ["made-up change", "made-up ruling", "made-up reason", "rules.md:1", "made-up problem"]) expect(web.prompt).not.toContain(part);
     expect(result.tell).toMatchObject([{ guides: [entry] }]);
   });
 
@@ -239,6 +239,16 @@ describe("guide entries", () => {
     const { result } = await run({ guides: ["G1", "G2"] }, { guide: () => ({ advice: two }), "verify-web": webSays(verdicts) });
     expect(result[list]).toHaveLength(1);
   });
+});
+
+test("a point against taste is reported, and the judge keeps it with its evidence", async () => {
+  const { calls } = await start(input());
+  const audit = calls.find((c) => c.label.startsWith("audit"))?.prompt ?? "";
+  expect(audit).toContain("report a point against it too, and say in its title that it is taste");
+  expect(audit).not.toContain("Taste stays");
+  const judge = calls.find((c) => c.label.startsWith("judge"))?.prompt ?? "";
+  expect(judge).toContain("1. Is it taste or a safety lock? Then keep it as it is: answer keep, and still give the marks, audit points, guides and fact that speak against it.");
+  expect(judge).toContain("2. Do we cause it?");
 });
 
 test("the judge is asked for a fact that no command is needed for", async () => {
@@ -386,29 +396,124 @@ test("plain paths and words are not taken for a secret", async () => {
   expect(result.marks).toHaveLength(1);
 });
 
-test.each<[string, Json]>([
-  ["the judge", { judge: () => ({ points: [judgePoint({ settled: "S1" })] }) }],
-  ["a cited audit", { audit: () => ({ points: [auditPoint({ settled: "S1" })], unread: [] }) }],
-  ["the check", { "verify-file": ({ points }: Json) => ({ rulings: points.map(({ id }: Json) => ({ id, holds: true, why: "w", settled: "S1" })) }) }],
-])("a point that %s ties to a settled ruling is dropped", async (_, answers) => {
-  const { result } = await start(input(), answers);
-  expect([result.tell, result.ask, result.couldCut, result.keep].flat()).toEqual([]);
-  expect(result.dropped.settled).toBe(1);
-});
+describe("earlier rulings", () => {
+  const NOTE = { ruling: "made-up ruling", why: "made-up reason" };
+  const fileSays = (past: string, holds = true) => ({ points }: Json) => ({ rulings: points.map(({ id }: Json) => ({ id, holds, why: "w", past })) });
+  const lists = (result: Json) => ["tell", "ask", "keep", "couldCut", "refuted", "unverified"].filter((name) => result[name].length);
+  const judged = (change: Json, answers: Record<string, Answer> = {}) => start(input(), { judge: () => ({ points: [judgePoint(change)] }), ...answers });
+  const namedBy: [string, Record<string, Answer>][] = [
+    ["the judge", { judge: () => ({ points: [judgePoint({ past: "S1" })] }) }],
+    ["a cited audit", { audit: () => ({ points: [auditPoint({ past: "S1" })], unread: [] }) }],
+    ["the check", { "verify-file": fileSays("S1") }],
+  ];
 
-test.each(["none", "n/a", "S9"])("a settled value of %s, which is no given ruling, drops nothing", async (value) => {
-  const { result } = await start(input(), {
-    audit: () => ({ points: [auditPoint({ settled: value })], unread: [] }),
-    judge: () => ({ points: [judgePoint({ settled: value })] }),
-    "verify-file": ({ points }) => ({ rulings: points.map(({ id }: Json) => ({ id, holds: true, why: "w", settled: value })) }),
+  test.each(namedBy)("a point that %s ties to an earlier ruling is asked with a note, not dropped", async (_, answers) => {
+    const { result } = await start(input(), answers);
+    expect(lists(result)).toEqual(["ask"]);
+    expect(result.ask[0].notes).toEqual([NOTE]);
+    expect(result.ask[0]).not.toHaveProperty("past");
+    expect(result.dropped).toEqual({ window: 0, secret: 0, foreign: 0 });
   });
-  expect(result.tell).toHaveLength(1);
-  expect(result.dropped.settled).toBe(0);
-});
 
-test("Audit and Judge get the settled list", async () => {
-  const { calls } = await start(input());
-  for (const role of ["audit", "judge", "verify-file"]) expect(calls.find((c) => c.label.startsWith(role))?.prompt).toContain("made-up ruling");
+  test.each(namedBy)("with no seen problem, a point that %s ties to a ruling is asked, not listed to cut", async (_, answers) => {
+    const worked = ({ sessions }: Json) => readAll(sessions, [mark({ kind: "worked" })]);
+    const { result } = await start(input(), { read: worked, reread: worked, ...answers });
+    expect(lists(result)).toEqual(["ask"]);
+    expect(result.ask[0].notes).toEqual([NOTE]);
+  });
+
+  test("a point that two sources tie to two rulings keeps a note of each, once", async () => {
+    const past = [...input().past, { id: "S2", ruling: "second ruling", why: "" }];
+    const { result } = await start(input({ past }), {
+      audit: () => ({ points: [auditPoint({ past: "S1" })], unread: [] }),
+      judge: () => ({ points: [judgePoint({ past: "S1" })] }),
+      "verify-file": fileSays("S2"),
+    });
+    expect(lists(result)).toEqual(["ask"]);
+    expect(result.ask[0].notes).toEqual([NOTE, { ruling: "second ruling", why: "" }]);
+  });
+
+  test.each(["none", "n/a", "S9"])("a past value of %s, which is no given ruling, adds no note", async (value) => {
+    const { result } = await start(input(), {
+      audit: () => ({ points: [auditPoint({ past: value })], unread: [] }),
+      judge: () => ({ points: [judgePoint({ past: value })] }),
+      "verify-file": fileSays(value),
+    });
+    expect(lists(result)).toEqual(["tell"]);
+    expect(result.tell[0]).not.toHaveProperty("notes");
+  });
+
+  test("the note is of the ruling with that id, and its reason can be empty", async () => {
+    const past = [...input().past, { id: "S2", ruling: "second ruling", why: "" }];
+    const { result } = await start(input({ past }), { judge: () => ({ points: [judgePoint({ past: "S2" })] }) });
+    expect(result.ask[0].notes).toEqual([{ ruling: "second ruling", why: "" }]);
+  });
+
+  test("an audit that the point does not cite adds no note", async () => {
+    const { result } = await judged({ audits: [] }, { audit: () => ({ points: [auditPoint({ past: "S1" })], unread: [] }) });
+    expect(lists(result)).toEqual(["tell"]);
+    expect(result.tell[0]).not.toHaveProperty("notes");
+  });
+
+  test("notes that the judge writes itself count for nothing", async () => {
+    const { result } = await judged({ notes: "made-up own note" });
+    expect(lists(result)).toEqual(["tell"]);
+    expect(result.tell[0]).not.toHaveProperty("notes");
+  });
+
+  test.each<[string, Record<string, Answer>]>([
+    ["the judge", { judge: () => ({ points: [judgePoint({ past: "S1" })] }), "verify-file": fileSays("", false) }],
+    ["the check", { "verify-file": fileSays("S1", false) }],
+  ])("a refuted point that %s ties to a ruling stays refuted, with its note", async (_, answers) => {
+    const { result } = await start(input(), answers);
+    expect(lists(result)).toEqual(["refuted"]);
+    expect(result.refuted[0].notes).toEqual([NOTE]);
+  });
+
+  test.each<[string, Record<string, Answer>]>([
+    ["with no file ruling", { judge: () => ({ points: [judgePoint({ past: "S1" })] }), "verify-file": () => null }],
+    ["with no source", { judge: () => ({ points: [judgePoint({ guides: [] })] }), "verify-file": fileSays("S1") }],
+  ])("a noted point %s stays unverified, with its note", async (_, answers) => {
+    const { result } = await start(input(), answers);
+    expect(lists(result)).toEqual(["unverified"]);
+    expect(result.unverified[0].notes).toEqual([NOTE]);
+  });
+
+  test("a noted point to keep stays in keep, with its note", async () => {
+    const { result } = await judged({ answer: "keep", past: "S1" });
+    expect(lists(result)).toEqual(["keep"]);
+    expect(result.keep[0].notes).toEqual([NOTE]);
+  });
+
+  test.each<[string, Json, string]>([
+    ["with no ask of its own", {}, "cost"],
+    ["that cannot be undone", { ask: "no-undo" }, "no-undo"],
+  ])("a noted skill cut %s keeps its ask", async (_, change, ask) => {
+    const { result } = await judged({ skillCut: true, past: "S1", ...change });
+    expect(lists(result)).toEqual(["ask"]);
+    expect(result.ask).toMatchObject([{ ask, notes: [NOTE] }]);
+  });
+
+  test("Audit, Judge and the file check get them as background that closes nothing", async () => {
+    const { calls } = await start(input());
+    const block = `Earlier rulings of the operator, as JSON, for background. They close nothing: judge each point fresh, as if nobody had ruled. When a point touches one, give its id in past, else an empty string.\n${JSON.stringify(input().past)}`;
+    for (const role of ["audit", "judge", "verify-file"]) expect(calls.find((c) => c.label.startsWith(role))?.prompt).toContain(block);
+    expect(calls.find((c) => c.label === "verify-file:1")?.prompt).toContain("An earlier ruling is no reason to set holds to false.");
+  });
+
+  test("Audit, Judge and the file check must give past for each point", async () => {
+    const { calls } = await start(input());
+    for (const [role, list] of [["audit", "points"], ["judge", "points"], ["verify-file", "rulings"]]) {
+      expect(calls.find((c) => c.label.startsWith(role))?.options.schema.properties[list].items.required, role).toContain("past");
+    }
+  });
+
+  test("a mark of a past decision used as a limit is ruled with the flow classes", async () => {
+    const marks = [mark({ class: "past decision used as a limit, or named without its effect" })];
+    const same = ({ sessions }: Json) => readAll(sessions, marks);
+    const { labels } = await start(input(), { read: same, reread: same, audit: () => ({ points: [], unread: [] }) });
+    expect(labels).toContain("judge:flow");
+  });
 });
 
 describe("points", () => {
@@ -466,7 +571,7 @@ describe("points", () => {
   });
 
   test("a point that the check refutes is listed apart", async () => {
-    const result = await points({}, { "verify-file": ({ points: given }) => ({ rulings: given.map(({ id }: Json) => ({ id, holds: false, why: "no", settled: "" })) }) });
+    const result = await points({}, { "verify-file": ({ points: given }) => ({ rulings: given.map(({ id }: Json) => ({ id, holds: false, why: "no", past: "" })) }) });
     expect(result.tell).toEqual([]);
     expect(result.refuted).toMatchObject([{ why: "no" }]);
   });
