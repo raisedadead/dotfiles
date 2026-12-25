@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "atuin": {
+      "args": [
+        "mcp"
+      ],
+      "command": "/opt/homebrew/bin/atuin",
+      "disabled": false
+    }
+  }
+}

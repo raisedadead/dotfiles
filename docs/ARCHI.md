@@ -272,13 +272,23 @@ Check: [G2](MAINTENANCE.md#g2-job-scripts).
 - Homebrew owns the `omp` binary.
 - `dot_omp/private_agent/.config.managed.yml` owns the managed settings. `modify_private_config.yml` merges them into `~/.omp/agent/config.yml` on macOS and keeps the other settings.
 - Model routing, credentials, consent state, sessions and installed plugins stay local. Neither `.omp` nor `agent` is an exact directory.
-- `~/.agents/skills/rex/SKILL.md` is the Rex stub that Pi, Codex and OpenCode read. It is a link to `~/.claude/skills/rex/SKILL.md`, so the doctor's refresh of the Claude copy covers it.
+- `~/.agents/skills/rex/SKILL.md` is the Rex stub that Pi, Codex, OpenCode and Antigravity read. It is a link to `~/.claude/skills/rex/SKILL.md`, so the doctor's refresh of the Claude copy covers it.
 
 ## Pi
 
 [dot_pi/RIG.md](../dot_pi/RIG.md) (private) lists the managed files and describes the gate. "Git steps in Pi" in `dot_pi/agent/AGENTS.md.tmpl` says how Pi does the steps of the [Git policy](#shared-agent-pages).
 
 If `CORE.md` or `GIT.md` is absent from `dot_claude/shared/`, chezmoi ignores all of `.pi`, also the gate `gate.ts`. To deploy a new file, allow its path in [.chezmoiignore](../.chezmoiignore). Keep an old path there until [.chezmoiremove](../.chezmoiremove) has removed it, because chezmoi does not remove an ignored path.
+
+## Antigravity CLI
+
+`agy` is the terminal agent of Google Antigravity. Homebrew owns the binary (cask `antigravity-cli`) and turns off its self-update. To upgrade it, run `brew upgrade --cask antigravity-cli`, not `agy update`.
+
+It is outside the rig: it has no guard, and the [shared agent pages](#shared-agent-pages) and the rule to keep the three agents consistent do not cover it. To keep it so, do not put or link a shared page where `agy` loads rules: an `AGENTS.md` or a `GEMINI.md` in `~/.gemini` or `~/.gemini/config`, the folder `~/.gemini/config/rules/`, or the `rules/` folder of a plugin.
+
+- `private_dot_gemini/private_config/private_mcp_config.json` owns the MCP servers, on macOS only. `agy mcp` and `atuin setup` write the target. Capture such a change with `chezmoi re-add ~/.gemini/config/mcp_config.json`, and read the source diff before the commit. Do not capture a server that has a token in `env`, `headers` or `args`: this repository is public.
+- `~/.gemini/antigravity-cli/settings.json` stays local, because `agy` keeps its trusted folders there. The sign-in is in the macOS keychain. Conversations, logs and caches also stay local.
+- `agy` loads the `AGENTS.md` of the repository that it runs in, and the skills in `~/.agents/skills`.
 
 ## ego lite
 
