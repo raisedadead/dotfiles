@@ -481,6 +481,16 @@ describe("review", () => {
     expect(r.out).toContain("p: installs code from another source, which this review does not show");
   });
 
+  test("an upstream tag named origin/HEAD does not replace the new commit", () => {
+    const { upstream, clone, pin } = start([{ name: "p", source: "./" }], {});
+    git(fx.home, upstream, "tag", "origin/HEAD", pin);
+    const next = commit(fx.home, upstream, { "new.txt": "x" });
+    git(fx.home, clone, "fetch", "-q", "--tags", "origin");
+    const r = run(fx, "review", "m");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`new   ${next}\n`);
+  });
+
   test("a pin that is not an ancestor of upstream stops the review", () => {
     const { upstream, pin } = start([{ name: "p", source: "./" }], {});
     git(fx.home, upstream, "commit", "-q", "--amend", "-m", "rewritten");
