@@ -236,6 +236,18 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 - Claude Code, Oh My Pi and Pi each declare `atuin` and `superlogical`, the Rex documentation and feedback server, and each needs its own sign-in to `superlogical`. The source holds these three files and the [Antigravity](#antigravity-cli) file, which declares only `atuin`. The entries of Codex and OpenCode are local.
 - To find MCP drift, run `chezmoi-claude-doctor` and read check 4. Do not use `chezmoi diff ~/.claude.json`. To test the connections, run `claude mcp list`.
 
+### Rig review
+
+The skill `cmd-rig-reboot` in `dot_claude` reviews the work of all agents. The operator starts it. Its workflow is `dot_claude/workflows/rig-reboot.js`. Each agent of the workflow has one of three types in `dot_claude/agents/`:
+
+| Agent file       | Tools                                | Work                                                  |
+| ---------------- | ------------------------------------ | ----------------------------------------------------- |
+| `rig-reader.md`  | `ToolSearch`, the Atuin thread tools | Reads the sessions                                    |
+| `rig-checker.md` | `Read`, `Grep`, `Glob`               | Reads local setup files, judges and checks file facts |
+| `rig-web.md`     | `WebFetch`, `WebSearch`              | Reads and checks vendor pages                         |
+
+The skill runs only in `.scratchpad/rig-reboot` of this repository. The `cwd_filter` in [the Atuin config](../dot_config/atuin/config.toml) names that folder, so Atuin keeps no shell history there, and no input or output of a tool call. It still keeps prompts and what an agent writes. After a change to the filter, restart the Atuin daemon. Claude Code keeps the records of each run under `~/.claude/projects`; the skill asks before it deletes them. `runs.md` in the run folder holds each change, its prediction, its check date and the time it went live.
+
 ### Rig metrics
 
 [rig-metrics](../exact_dot_bin/executable_rig-metrics) `[--until YYYY-MM-DD] [days]` reads the transcripts under `~/.claude/projects`, prints JSON and writes nothing. For each ISO week of the window (30 days by default) and in total, it prints:

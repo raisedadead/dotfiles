@@ -17,6 +17,8 @@ bind_up_arrow = false
 bind_ai_resume = false
 # https://docs.atuin.sh/cli/configuration/config/#history_filter
 history_filter = ['cf(?:k|ut|at|ast)_[A-Za-z0-9]{40,}|cfoat_[A-Za-z0-9._-]{20,}']
+# https://docs.atuin.sh/latest/configuration/config/#cwd_filter
+cwd_filter = ['/\.dotfiles/\.scratchpad/rig-reboot(/|$)']
 
 [daemon]
 enabled = true
