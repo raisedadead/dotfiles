@@ -139,7 +139,7 @@ git -C ~/.dotfiles status    # lists pending submodule commits
 home push                    # pushes submodules, then the parent
 ```
 
-The operator runs `home push`. `home <args>` runs `chezmoi <args>`. The hook details are in [ARCHI.md](ARCHI.md#private-submodules).
+An agent pushes what it lands. For other commits, the operator runs `home push`. `home <args>` runs `chezmoi <args>`. The hook details are in [ARCHI.md](ARCHI.md#private-submodules).
 
 ## Checks
 

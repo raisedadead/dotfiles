@@ -23,7 +23,7 @@ They are in `dot_claude/skills/`, and the description of each skill says what it
 
 ## Change behaviour
 
-1. Write the test first, as the Claude Code kernel says. In a live dossier, `dossier:build` drives.
+1. Write the test first, as the Git policy says. In a live dossier, `dossier:build` drives.
 1. On a JavaScript or TypeScript change, `whetstone:anti-slop` runs inside the job of the skill that drives.
 1. Before landing, get the reviews that `~/.agents/JOB.md` names. Run `/code-review` when the operator asks.
 

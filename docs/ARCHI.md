@@ -20,7 +20,7 @@ The source is `~/.dotfiles`. Nothing captures a target on its own.
    1. Read `chezmoi status` and the target diff. An agent shows the diff and asks before it edits a target.
    1. Validate the target with its own tool.
    1. Run `chezmoi re-add <target>`, read the source diff and commit.
-1. **Push.** The operator runs `home push`. It does not reach a repository outside `~/.dotfiles`.
+1. **Push.** An agent pushes what it lands. For other commits, the operator runs `home push`. It does not reach a repository outside `~/.dotfiles`.
 
 A bare `chezmoi re-add` captures every modified target, including an installer or runtime write. If `chezmoi status` lists a change you did not make, capture one target at a time. Revert the rest with `chezmoi apply <target>`. Do not delete the chezmoi state to resolve drift.
 
