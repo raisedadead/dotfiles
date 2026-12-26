@@ -40,6 +40,8 @@ can_haz lazygit && alias g="lazygit"
 #----------------------------
 can_haz brew && alias bu="cd ~/.config/brewfile && just update && just dump --all && just commit && just sync && cd -"
 
+claude() { DO_NOT_TRACK=0 command claude "$@" }
+
 ca() {
   local dir
   if [[ -n "$1" && "$1" != -* ]]; then dir="$HOME/DEV/$1"; shift
