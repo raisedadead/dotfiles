@@ -56,6 +56,8 @@ Run `chezmoi apply` in a terminal, not in an agent shell. Without a terminal, ch
 
 ## A file under `~/.claude`
 
+This is the full rig. See [Full and lean setups](ARCHI.md#full-and-lean-setups).
+
 The full loop is [ARCHI.md "Deployment and capture"](ARCHI.md#deployment-and-capture). After an edit in place:
 
 ```sh
@@ -76,7 +78,7 @@ The macOS Brewfile installs `omp`. To upgrade it alone, run `brew upgrade can135
 1. Commit in `dot_omp/`.
 1. Run `home apply ~/.omp/agent/config.yml`.
 
-A key that you remove from the manifest stays in the live config. To get the default back, reset that key in OMP. Do not replace the live file.
+A key that you remove from the manifest stays in the live config. Do not replace the live file. To remove a key, see "Change, verify, retire" in [dot_omp/RIG.md](../dot_omp/RIG.md) (private).
 
 Keep model routing, credentials and consent flags local. Sign in on each machine.
 

@@ -45,7 +45,7 @@ Test a shell startup change with an isolated destination and state file first. A
 
 ### Private submodules
 
-`dot_claude/`, `dot_omp/` and `dot_pi/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. An agent changes only its own directory. `dot_claude/` needs an explicit request from the operator, also for Claude Code. So does the directory of another agent. A request for a rule of how to work is such a request for the three directories, for that rule only.
+`dot_claude/`, `dot_omp/` and `dot_pi/` are git submodules of `raisedadead/dotfiles-private`, on separate branches named for their source directories. An agent changes only its own directory. `dot_claude/` needs an explicit request from the operator, also for Claude Code. So does the directory of another agent. A request for a rule of how to work is such a request for the three directories, for the text of that rule only, not for a hook, a guard or an extension of Oh My Pi or Pi.
 
 | Agent       | Source        | Manual              | Installs to |
 | ----------- | ------------- | ------------------- | ----------- |
@@ -176,6 +176,15 @@ Claude Code owns its own kernel and runtime, separate from the Oh My Pi rig. [do
 
 [MAINTENANCE.md](MAINTENANCE.md#choose-checks-for-your-change) selects the checks for a change. The guard matches command text. It is not a sealed boundary.
 
+### Full and lean setups
+
+The lean setup, its start command and the backup branch are not built yet.
+
+- Claude Code gets two setups, each with its own start command: the full rig in `~/.claude`, and a lean rig in its own config folder (`CLAUDE_CONFIG_DIR`). A backup branch will keep the setup from before the split.
+- Only Claude Code gets a lean setup. Oh My Pi and Pi are light already and stay light. They get the same rules of how to work, as text in the [shared pages](#shared-agent-pages), and no new hook, guard or extension that enforces them. When a rule clashes with what one of them does now, tell the operator before you change it.
+- Code Mode is dropped for now and has no alias. It may return.
+- A part returns to the lean rig only after the operator misses it twice, or once after real harm, with their yes each time.
+
 ### Skills
 
 A first-party skill is a folder in `dot_claude/skills/<name>/`. A plugin skill comes with its plugin. The two others are the [vendor skills](SKILLS.md#vendor-skills).
@@ -201,7 +210,7 @@ Do not link either skill into `~/.agents/skills`: Codex and Antigravity read tha
 
 Codex and Antigravity stay in this repository with their own files and follow its structure. They inherit no rule, skill, server or guard from Claude Code, Oh My Pi or Pi.
 
-A rule of how to work holds for the three agents. To add or change one:
+A rule of how to work holds for the three agents, as text ([Full and lean setups](#full-and-lean-setups)). To add or change one:
 
 1. Write it once, in the shared page that all the agents that need it read. The list above says who reads each page: only `GIT.md`, `WORKSPACE.md` and the "Tenets", "Mine to decide" and "Words" of `CORE.md` reach Pi, and only `GIT.md` is copied into the page of the Oh My Pi helpers.
 1. When no shared page reaches an agent, write the rule on the page of that agent too, in the same change.
@@ -289,7 +298,7 @@ Seven bun scripts in `~/.bin` do the mechanical steps of a job. Exit 0 is done. 
 - [testbox](../exact_dot_bin/executable_testbox) runs a command on a copy of the current folder, in an OrbStack container. The box of the rig is `dot_config/testbox/rig`. Locks and saved passes are in `~/.local/state/testbox`.
   - Known gap: a read-only helper can write a `box.json` in the scratch folder, and that file can open the network for the run or the setup. testbox prints `network on` or `setup: ...` but does not stop; files with a secret name stay out, so what could leave is private source.
   - Files with a secret name stay out of the container. testbox prints the first five names and the number of the rest. `.env.example`, `.env.sample`, `id_*.pub` and the public certificates `ca.pem`, `cacert.pem`, `cert.pem`, `chain.pem` and `fullchain.pem` go in. A `sample.env` goes in only when Git tracks it.
-- [maint-check](../exact_dot_bin/executable_maint-check) `[<base>]` selects checks for the paths changed since `<base>` (default `main`), submodules included. It runs the checks in its `RUN_IT` list and prints the others as `BY HAND`. A `READ` result needs your judgement, and the exit code does not count it.
+- [maint-check](../exact_dot_bin/executable_maint-check) `[<base>]` runs the checks for the paths changed since `<base>` (default `main`), submodules included. The exit code does not count a `READ` result. See [Choose checks](MAINTENANCE.md#choose-checks-for-your-change).
 - [chezmoi-preview](../exact_dot_bin/executable_chezmoi-preview) `<target>...` prints the source path, status and diff of each target, and never applies. It does not show the diff of a private, encrypted or secret path.
 - [scratch-path](../exact_dot_bin/executable_scratch-path) prints the [workspace](#workspace) of the current folder. It follows `scratchPlace` in `dot_claude/mods/rig/src/scratch.ts`: change the two together.
 
@@ -348,7 +357,7 @@ It is outside the rig, as [Shared agent pages](#shared-agent-pages) says, and th
 
 ## ego lite
 
-ego lite is the browser that an agent and the operator use together. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command. [Test browsers](#test-browsers) says when.
+ego lite is the browser that an agent and the operator use together. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command. [Test browsers](#test-browsers) names the rule.
 
 The app writes these items when it starts, and it has no setting to stop this ([citrolabs/ego-lite#428](https://github.com/citrolabs/ego-lite/issues/428)). It replaces other content at the skill paths, so do not put your own skill there. The source does not hold these items.
 
@@ -362,12 +371,7 @@ The app writes these items when it starts, and it has no setting to stop this ([
 
 ## Test browsers
 
-Agents pick the browser by who acts in the page:
-
-- Playwright, when code can do the work alone: a check, a test, a screenshot or an automation.
-- ego lite, when the operator must act in the same page: a sign-in, a 2FA code, a payment or a delete.
-
-A page that this Mac serves needs no approval. A tunnel to another host is not such a page. For any other site, the operator first approves the steps. The rule is "Command line first" in `CORE.md`, and no guard enforces it. Do not start a Puppeteer browser by hand on this Mac. No setting or guard blocks an install.
+The rule for the choice of browser and its approval is "Command line first" in `CORE.md`, and no guard enforces it. Do not start a Puppeteer browser by hand on this Mac. No setting or guard blocks an install.
 
 `playwright-cli` starts the Google Chrome app by default, and this Mac does not have it. `PLAYWRIGHT_MCP_CONFIG` in `.zshenv` names `~/.config/playwright-cli/config.json`, which selects the headless shell. After an update of `playwright-cli`, run `PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright-cli install-browser chromium-headless-shell`.
 

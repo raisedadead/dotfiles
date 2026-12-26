@@ -370,7 +370,7 @@ rtk hook check 'ls -la'; rtk hook check 'git status'
 
 Expected: `rtk ls -la`, then `No rewrite for: git status`.
 
-The hook `~/.claude/hooks/rtk-rewrite` writes nothing in the permission mode `auto`, and nothing for a call from a Code Mode script:
+Check the rules of the hook `~/.claude/hooks/rtk-rewrite` ([Worktrees and RTK](ARCHI.md#worktrees-and-rtk)):
 
 ```sh
 bun ~/.dotfiles/dot_claude/mods/rig/check-launcher.ts ~/.claude/hooks/rtk-rewrite

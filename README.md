@@ -15,7 +15,7 @@
 | Desktop    | [AeroSpace](https://github.com/nikitabobko/AeroSpace), [SketchyBar](https://felixkratz.github.io/SketchyBar)                         |
 | Agent      | [Claude Code](https://claude.com/claude-code), [Oh My Pi](https://omp.sh/), [Pi](docs/ARCHI.md#pi)                                   |
 
-This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. [Claude Code](docs/ARCHI.md#claude-code), [Oh My Pi](docs/ARCHI.md#oh-my-pi) and [Pi](docs/ARCHI.md#pi) have separate rigs.
+This public repository holds the shared configuration. `dot_claude/`, `dot_omp/` and `dot_pi/` are submodules of the private repository, each on its own branch. [Claude Code](docs/ARCHI.md#claude-code), [Oh My Pi](docs/ARCHI.md#oh-my-pi) and [Pi](docs/ARCHI.md#pi) have separate rigs. Claude Code also gets a [lean setup](docs/ARCHI.md#full-and-lean-setups).
 
 ## Documents
 

@@ -18,7 +18,7 @@ They are in `dot_claude/skills/`, and the description of each skill says what it
 
 ## Vendor skills
 
-- `rex` is the stub that `rex skill setup` writes. Do not edit it: `rex skill status` reports a changed byte as `outdated`. When a Rex release ships a new stub, `chezmoi-claude-doctor` writes it over the source copy and warns until you commit it.
+- `rex` is the stub that `rex skill setup` writes. Do not edit it: `rex skill status` reports a changed byte as `outdated`. For a new stub from a Rex release, see [M1](MAINTENANCE.md#m1).
 - `ego-browser` is a link into the ego lite app, so it changes with the app. See [ego lite](ARCHI.md#ego-lite).
 
 ## Change behaviour
