@@ -41,6 +41,7 @@ can_haz lazygit && alias g="lazygit"
 can_haz brew && alias bu="cd ~/.config/brewfile && just update && just dump --all && just commit && just sync && cd -"
 
 claude() { DO_NOT_TRACK=0 command claude "$@" }
+lean() { DO_NOT_TRACK=0 CLAUDE_CONFIG_DIR="$HOME/.claude-lean" command claude "$@" }
 
 ca() {
   local dir

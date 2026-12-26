@@ -178,9 +178,9 @@ Claude Code owns its own kernel and runtime, separate from the Oh My Pi rig. [do
 
 ### Full and lean setups
 
-The lean setup, its start command and the backup branch are not built yet.
+The lean rig is on trial until 2026-12-30. Until then it is not in chezmoi: `~/.claude-lean` is its own local Git repository, and each commit is a version. The backup branch is not made yet.
 
-- Claude Code gets two setups, each with its own start command: the full rig in `~/.claude`, and a lean rig in its own config folder (`CLAUDE_CONFIG_DIR`). A backup branch will keep the setup from before the split.
+- Claude Code has two setups, each with its own start command: `claude` starts the full rig in `~/.claude`, and `lean` starts the lean rig in `~/.claude-lean` (`CLAUDE_CONFIG_DIR`). A session stays in the setup that started it. A backup branch will keep the setup from before the split.
 - Only Claude Code gets a lean setup. Oh My Pi and Pi are light already and stay light. They get the same rules of how to work, as text in the [shared pages](#shared-agent-pages), and no new hook, guard or extension that enforces them. When a rule clashes with what one of them does now, tell the operator before you change it.
 - Code Mode is dropped for now and has no alias. It may return.
 - A part returns to the lean rig only after the operator misses it twice, or once after real harm, with their yes each time.
