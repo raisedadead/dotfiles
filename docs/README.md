@@ -33,7 +33,7 @@ To use this repository in a Codespace, select it as the dotfiles repository. On 
 Rex does not read its config again when a file changes. After you apply a Rex config file, load it:
 
 ```sh
-chezmoi apply ~/.config/rex
+chezmoi apply ~/.config/rex ~/rex-config-check.sh ~/rex-defaults.sh
 rex config check && rex config reload
 ```
 

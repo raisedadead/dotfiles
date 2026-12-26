@@ -15,6 +15,7 @@ The source is `~/.dotfiles`. Nothing captures a target on its own.
    1. Edit the file under `~/.dotfiles` and run its checks.
    1. Commit in the repository that owns it. For a commit in the main checkout of a submodule, a hook commits the gitlink bump in `~/.dotfiles`. After you land from a worktree, commit the bump yourself.
    1. Apply that one target. In a Claude Code session, use `mcp__rig__dotfile_apply <target>`. In a terminal, use `chezmoi apply <target>`.
+   1. Run `chezmoi status`. A named apply does not run a `run_*` script, so each script that your change starts stays listed with `R`. Apply it by its name, for example `~/rex-config-check.sh`, until your change leaves no line.
 1. **Capture a target changed in place** (by you, an installer or an app).
    1. Read `chezmoi status` and the target diff. An agent shows the diff and asks before it edits a target.
    1. Validate the target with its own tool.
