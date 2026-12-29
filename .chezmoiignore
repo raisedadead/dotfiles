@@ -141,7 +141,6 @@ Library
 .config/rex
 .config/sketchybar
 .config/zed
-.gemini
 .bin/rex
 .bin/rex-open
 {{- end }}

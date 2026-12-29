@@ -2,7 +2,7 @@ local M = {}
 
 M.TERMINAL = "com.superlogical.terminal"
 M.SHELL = M.TERMINAL .. ".shell"
-M.AGENTS = { claude = true, codex = true, pi = true, opencode = true }
+M.AGENTS = { claude = true, codex = true, pi = true }
 M.AGENT = os.getenv("REX_TEST_AGENT") or "claude"
 M.EDITOR = os.getenv("REX_TEST_EDITOR") or "nvim"
 M.OPEN = os.getenv("REX_TEST_OPEN") or "/usr/bin/open"

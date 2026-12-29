@@ -21,7 +21,7 @@ typeset -ga REX_STATUS_PAGER=(
   'git help' 'git stash show'
 )
 typeset -ga REX_STATUS_REPL=(zsh bash sh node bun python python3 lua luajit irb ruby)
-typeset -ga REX_STATUS_AGENTS=(claude codex pi opencode)
+typeset -ga REX_STATUS_AGENTS=(claude codex pi)
 typeset -ga _rex_prefix=(
   command builtin exec noglob nocorrect nohup nice env sudo caffeinate time -
   '!' '(' ')' '{' '}' if then else elif fi do done while until coproc

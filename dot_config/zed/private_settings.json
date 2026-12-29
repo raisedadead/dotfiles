@@ -25,11 +25,6 @@
     "light": "Catppuccin Latte",
     "dark": "Catppuccin Mocha"
   },
-  "agent_servers": {
-    "opencode": {
-      "type": "registry"
-    }
-  },
   "auto_install_extensions": {
     "astro": true,
     "catppuccin": true,

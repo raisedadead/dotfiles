@@ -206,9 +206,9 @@ In this repository, `CLAUDE.md` is a symlink to `AGENTS.md`.
 
 The skill `rig-copy` holds the rules for a text that a person must act on away from the chat, such as a reminder or an alert. Its source is `dot_claude/skills/rig-copy/`. Claude Code reads it from `~/.claude/skills`. Oh My Pi and Pi read it, and the [Rex stub](SKILLS.md#vendor-skills) `rex`, through links in their own skill folders, `~/.omp/agent/skills/` and `~/.pi/agent/skills/`, which `dot_omp` and `dot_pi` hold. Each link points to the copy in `~/.claude/skills`, so the doctor's refresh of the Rex stub covers it. Oh My Pi reads `web-guidance` and `chrome-extensions` through the same kind of link: see [Outside skills](#outside-skills).
 
-Do not link either skill into `~/.agents/skills`: Codex and Antigravity read that folder. `rex skill setup --agent codex` writes its own `~/.agents/skills/rex` there. [.chezmoiremove](../.chezmoiremove) names that path, so the next full apply asks before it removes Rex's file, and without a terminal that apply fails.
+Do not link either skill into `~/.agents/skills`: Codex reads that folder. `rex skill setup --agent codex` writes its own `~/.agents/skills/rex` there. [.chezmoiremove](../.chezmoiremove) names that path, so the next full apply asks before it removes Rex's file, and without a terminal that apply fails.
 
-Codex and Antigravity stay in this repository with their own files and follow its structure. They inherit no rule, skill, server or guard from Claude Code, Oh My Pi or Pi.
+The source holds no Codex configuration: its files in `~/.codex` are local, and [agent-additions.txt](agent-additions.txt) lists the approved items. Codex inherits no rule, skill, server or guard from Claude Code, Oh My Pi or Pi.
 
 A rule of how to work holds for the three agents, as text ([Full and lean setups](#full-and-lean-setups)). To add or change one:
 
@@ -243,7 +243,7 @@ Do not use `EnterWorktree`: after it, Claude Code refuses an edit to the main ch
 - The worktrunk plugin approves `EnterWorktree` outside the rig guard. This gap stays open. The hook audit of October rated it low, because the approval holds only for a worktree at the path that worktrunk itself makes. No reason of the operator is on record.
 - `mcpServers` in `dot_claude/.settings.managed.json` is canonical. [modify_private_dot_claude.json](../modify_private_dot_claude.json) merges that key into `~/.claude.json` and keeps the other state.
 - A server that only some projects use, such as `sentry`, is not in that key. Add it in each such project with `claude mcp add --scope local --transport http <name> <url>`. That entry stays in `~/.claude.json`, on this machine only.
-- Claude Code, Oh My Pi and Pi each declare `atuin` and `superlogical`, the Rex documentation and feedback server, and each needs its own sign-in to `superlogical`. The source holds these three files and the [Antigravity](#antigravity-cli) file, which declares only `atuin`. The entries of Codex and OpenCode are local.
+- Claude Code, Oh My Pi and Pi each declare `atuin` and `superlogical`, the Rex documentation and feedback server, and each needs its own sign-in to `superlogical`. The source holds these three files. The entries of Codex are local.
 - To find MCP drift, run `chezmoi-claude-doctor` and read check 4. Do not use `chezmoi diff ~/.claude.json`. To test the connections, run `claude mcp list`.
 
 ### Rig review
@@ -345,23 +345,13 @@ GitHub builds an archive on request, so its checksum can change for the same com
 
 `ego-browser` is the accepted exception, with no pin and no review: the [ego lite](#ego-lite) app rewrites it and has no off switch.
 
-## Antigravity CLI
-
-`agy` is the terminal agent of Google Antigravity. Homebrew owns the binary (cask `antigravity-cli`) and turns off its self-update. To upgrade it, run `brew upgrade --cask antigravity-cli`, not `agy update`.
-
-It is outside the rig, as [Shared agent pages](#shared-agent-pages) says, and the rule to keep the three agents consistent does not cover it. To keep it so, do not put or link a shared page where `agy` loads rules: an `AGENTS.md` or a `GEMINI.md` in `~/.gemini` or `~/.gemini/config`, the folder `~/.gemini/config/rules/`, or the `rules/` folder of a plugin.
-
-- `private_dot_gemini/private_config/private_mcp_config.json` owns the MCP servers, on macOS only. `agy mcp` and `atuin setup` write the target. Capture such a change with `chezmoi re-add ~/.gemini/config/mcp_config.json`, and read the source diff before the commit. Do not capture a server that has a token in `env`, `headers` or `args`: this repository is public.
-- `~/.gemini/antigravity-cli/settings.json` stays local, because `agy` keeps its trusted folders there. The sign-in is in the macOS keychain. Conversations, logs and caches also stay local.
-- `agy` loads the `AGENTS.md` of the repository that it runs in, and the skills in `~/.agents/skills`.
-
 ## ego lite
 
 ego lite is the browser that an agent and the operator use together. Homebrew installs the app (cask `ego-lite`), and the app updates itself. Agents use it through the `ego-browser` command. [Test browsers](#test-browsers) names the rule.
 
 The app writes these items when it starts, and it has no setting to stop this ([citrolabs/ego-lite#428](https://github.com/citrolabs/ego-lite/issues/428)). It replaces other content at the skill paths, so do not put your own skill there. The source does not hold these items.
 
-- The `ego-browser` skill for Claude Code (`~/.claude/skills`), for Oh My Pi and Pi (`~/.agents/skills`), for Hermes and for Antigravity.
+- The `ego-browser` skill for Claude Code (`~/.claude/skills`), for Oh My Pi and Pi (`~/.agents/skills`). It can also write one for Hermes and Antigravity, which this Mac does not have.
 - `~/.codex/rules/default.rules`: Codex runs `ego-browser` with no ask.
 - `~/.local/bin/ego-browser` and `~/.local/share/ego`: the command and its links into the app.
 - One PATH line in `~/.zshrc`. zsh does not read this file, because `ZDOTDIR` is `~/.config/zsh`.
