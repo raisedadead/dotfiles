@@ -91,7 +91,7 @@ ctrl-alt-f = 'layout floating tiling'
 ctrl-alt-shift-r = [
   'layout tiling',
   'flatten-workspace-tree',
-  'test %{workspace} ~= "^[25]$" && layout --root h_tiles || layout --root h_accordion',
+  'layout --root h_accordion',
 ]
 ctrl-alt-c = [
   'layout floating',
@@ -131,7 +131,7 @@ if = 'test %{app-bundle-id} ~= "apple\.mobilesms"'
 run = ['layout floating', 'move-node-to-workspace 1']
 
 [[on-window-detected]]
-if = 'test %{app-bundle-id} ~= "dev\.zed"'
+if = 'test %{app-bundle-id} ~= "dev\.zed|citrolabs\.ego"'
 run = [
   'layout floating',
   'move-node-to-workspace 2',
@@ -139,8 +139,8 @@ run = [
 ]
 
 [[on-window-detected]]
-if = 'test %{app-bundle-id} ~= "ghostty|superlogical\.rex|citrolabs\.ego|apple\.dt\.xcode"'
-run = ['move-node-to-workspace 2', 'layout --workspace 2 --root h_tiles']
+if = 'test %{app-bundle-id} ~= "ghostty|superlogical\.rex|apple\.dt\.xcode"'
+run = 'move-node-to-workspace 2'
 
 [[on-window-detected]]
 if = 'test %{app-bundle-id} ~= "helium|safari|chrome|brave|firefox"'
@@ -152,7 +152,7 @@ run = 'move-node-to-workspace 4'
 
 [[on-window-detected]]
 if = 'test %{app-bundle-id} ~= "notion\.id|cron\.electron|md\.obsidian|leomehlig\.today"'
-run = ['move-node-to-workspace 5', 'layout --workspace 5 --root h_tiles']
+run = 'move-node-to-workspace 5'
 
 # Everything else: float, centered, on whichever workspace is already focused.
 [[on-window-detected]]

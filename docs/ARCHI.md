@@ -155,7 +155,7 @@ Rex and Ghostty with tmux are both daily terminals. Each Rex path in a shared fi
 
 AeroSpace and SketchyBar share workspace names across `aerospace.toml`, `sketchybar/lua/items/spaces.lua` and the bracket in `sketchybarrc`. Update the three together. A GUI-launched rule script needs absolute executable paths.
 
-Workspaces 2 and 5 tile side by side. The others use the accordion default. AeroSpace has no layout setting for one workspace, so the workspace rules and `ctrl-alt-shift-r` set the root of workspaces 2 and 5. Change the rules and the binding together.
+Every workspace starts in a horizontal accordion, from `default-root-container-layout`. `ctrl-alt-shift-r` puts a changed workspace back to it. Change the default and the binding together.
 
 Keep `outer.bottom` in `aerospace.toml` a single number, because `aeroplace` reads it with a line match. After a change to the height or offset of the bar, run `sketchybar --query bar` and check the screen before you change it.
 
