@@ -17,6 +17,7 @@ _mrgsh_compose_path() {
 		"$PNPM_HOME/bin" \
 		"${XDG_DATA_HOME:-$HOME/.local/share}/vite-plus/bin" \
 		"$GOPATH/bin" \
+		"$HOME/.blood/bin" \
 		"$HOME/.cargo/bin" \
 		"$HOME/.local/bin" \
 		"$HOME/.bin"
