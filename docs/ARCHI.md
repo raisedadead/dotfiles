@@ -290,14 +290,11 @@ The script needs `/opt/homebrew/bin/remindctl`, access to Reminders, `~/.bin/ds`
 
 ### Docket
 
-`docket` is the list of projects, tickets and pages that the agents and the operator share. Its code is in `~/DEV/rd/docket`, and the `README.md` there has the install steps. Two launchd jobs belong to it:
+`docket` is the list of projects, tickets and pages that the agents and the operator share. It is one program, `~/.local/bin/docket`, and its code is in `~/DEV/rd/docket`. The `README.md` there has the install steps.
 
-- [local.docket](../Library/LaunchAgents/local.docket.plist.tmpl) keeps the page at `http://127.0.0.1:4747`. It runs the installed copy, `~/.local/bin/docket` with the page files in `~/.local/share/docket-web`, so a half-made change in the repository never shows. Log: `~/Library/Logs/local.docket.log`.
-- [local.docket-copy](../Library/LaunchAgents/local.docket-copy.plist.tmpl) runs at 21:00, or at the next wake. It commits `~/.local/share/docket/log.jsonl` and pushes it to the private repository that is the `origin` of that folder. It pushes also when nothing changed, because an earlier push can have failed. A macOS notification tells you when a step fails. Log: `~/Library/Logs/local.docket-copy.log`.
+Nothing of it is in this repository. `docket service install` writes `~/Library/LaunchAgents/local.docket.plist` itself and keeps the page at `http://127.0.0.1:4747`. That page also makes the daily copy of the list to a private repository. `docket service status` shows both.
 
-Text that `docket redact` removes stays in the history of the private repository.
-
-To start a job after its first apply, run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<label>.plist`. To restore the list, clone the private repository to `~/.local/share/docket`.
+Text that `docket redact` removes stays in the history of the private repository. To restore the list, clone that repository to `~/.local/share/docket`.
 
 ### Job scripts
 
