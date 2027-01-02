@@ -292,9 +292,9 @@ The script needs `/opt/homebrew/bin/remindctl`, access to Reminders, `~/.bin/ds`
 
 `docket` is the list of projects, tickets and pages that the agents and the operator share. It is one program, `~/.local/bin/docket`, and its code is in `~/DEV/rd/docket`. The `README.md` there has the install steps.
 
-Nothing of it is in this repository. `docket service install` writes `~/Library/LaunchAgents/local.docket.plist` itself and keeps the page at `http://127.0.0.1:4747`. That page also makes the daily copy of the list to a private repository. `docket service status` shows both.
+Nothing of it is in this repository. `docket service install` writes `~/Library/LaunchAgents/local.docket.plist` itself and keeps the page at `http://127.0.0.1:4747`. After `docket backup <git address>`, that page also makes the daily copy of the list to a private repository. `docket service status` shows both.
 
-Text that `docket redact` removes stays in the history of the private repository. To restore the list, clone that repository to `~/.local/share/docket`.
+Text that `docket redact` removes stays in the history of the private repository. To restore the list, clone that repository to `~/.local/share/docket`, run `docket service install`, then `docket backup <git address>`.
 
 ### Job scripts
 
