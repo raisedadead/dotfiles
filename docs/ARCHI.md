@@ -288,6 +288,17 @@ The `cards` object counts the lines of `~/.local/state/jev/asks.jsonl` with the 
 
 The script needs `/opt/homebrew/bin/remindctl`, access to Reminders, `~/.bin/ds` and the dossier plugin. To start the job after the first apply, run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.due-reminder.plist`. Check: `bun test ./tests/due-reminder`.
 
+### Docket
+
+`docket` is the list of projects, tickets and pages that the agents and the operator share. Its code is in `~/DEV/rd/docket`, and the `README.md` there has the install steps. Two launchd jobs belong to it:
+
+- [local.docket](../Library/LaunchAgents/local.docket.plist.tmpl) keeps the page at `http://127.0.0.1:4747`. It runs the installed copy, `~/.local/bin/docket` with the page files in `~/.local/share/docket-web`, so a half-made change in the repository never shows. Log: `~/Library/Logs/local.docket.log`.
+- [local.docket-copy](../Library/LaunchAgents/local.docket-copy.plist.tmpl) runs at 21:00, or at the next wake. It commits `~/.local/share/docket/log.jsonl` and pushes it to the private repository that is the `origin` of that folder. It pushes also when nothing changed, because an earlier push can have failed. A macOS notification tells you when a step fails. Log: `~/Library/Logs/local.docket-copy.log`.
+
+Text that `docket redact` removes stays in the history of the private repository.
+
+To start a job after its first apply, run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<label>.plist`. To restore the list, clone the private repository to `~/.local/share/docket`.
+
 ### Job scripts
 
 Seven bun scripts in `~/.bin` do the mechanical steps of a job. Exit 0 is done. Exit 1 is a failure, or a found change for `chezmoi-preview`. Exit 2 means that the script could not do its work. `ci-wait` and `testbox` have more codes: see their `--help`.
